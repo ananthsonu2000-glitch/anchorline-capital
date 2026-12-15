@@ -1,0 +1,11 @@
+node_modules/
+local/.data/
+dist/
+.clasp.json
+.clasprc.json
+.env
+.env.*
+*.local.json
+.taste-skill-src/
+.taste-skill/
+.vercel/

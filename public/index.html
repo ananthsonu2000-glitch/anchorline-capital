@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchorline Capital · Portfolio</title>
+<meta name="description" content="Anchorline Capital's news-driven US stock portfolio on an Alpaca paper account: portfolio value, holdings, trades, news sources and the reasons behind each decision.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+
+<div class="shell">
+  <nav class="side" id="side" aria-label="Pages">
+    <div class="side-top">
+      <a class="mark brand" href="#/overview"><svg class="logo" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.5V20M7 12h10M4.5 14.5c1 3.4 4 5.5 7.5 5.5s6.5-2.1 7.5-5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Anchorline Capital</span></a>
+      <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="navList">Menu</button>
+    </div>
+    <ul class="nav" id="navList">
+      <li><a href="#/overview" data-page="overview">Overview</a></li>
+      <li><a href="#/markets" data-page="markets">Markets</a></li>
+      <li><a href="#/holdings" data-page="holdings">Holdings <span class="count" id="cHoldings"></span></a></li>
+      <li><a href="#/trades" data-page="trades">Trades <span class="count" id="cTrades"></span></a></li>
+      <li><a href="#/decisions" data-page="decisions">Decisions <span class="count" id="cDecisions"></span></a></li>
+      <li><a href="#/news" data-page="news">News sources <span class="count" id="cNews"></span></a></li>
+      <li><a href="#/rules" data-page="rules">Rules and health</a></li>
+    </ul>
+    <div class="side-foot">
+      <p id="acctKind" class="kind"></p>
+      <p id="market" class="muted"></p>
+      <p id="fresh" class="fresh" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="freshText">Loading</span></p>
+    </div>
+  </nav>
+
+  <div class="content" id="content" tabindex="-1">
+    <div id="demoNote" class="note demo" hidden>Demo data. These are simulated trades from the test journey, not the Alpaca paper account.</div>
+    <div id="issues" class="note warn" hidden></div>
+
+    <!-- Overview -->
+    <section class="page" data-page="overview" aria-labelledby="pOverview">
+      <h1 id="pOverview" class="page-title">Overview</h1>
+      <div class="summary">
+        <div class="value-col">
+          <p class="label">Portfolio value</p>
+          <p class="value" id="equity">–</p>
+          <p class="changes"><span><span id="dayChange">–</span> <span class="muted">today</span></span><span><span id="startChange">–</span> <span class="muted">since trading started</span></span></p>
+          <dl class="figures">
+            <div><dt>Invested in stocks</dt><dd id="fInvested">–</dd></div>
+            <div><dt>Cash</dt><dd id="fCash">–</dd></div>
+            <div><dt>Total bought</dt><dd id="fBought">–</dd></div>
+            <div><dt>Total sold</dt><dd id="fSold">–</dd></div>
+            <div><dt>Realized profit</dt><dd id="fRealized">–</dd></div>
+            <div><dt>Unrealized profit</dt><dd id="fUnrealized">–</dd></div>
+          </dl>
+        </div>
+        <div class="chart-col">
+          <div class="chart-head">
+            <h2>Portfolio value</h2>
+            <div class="seg" role="group" aria-label="Chart range">
+              <button type="button" data-range="today" aria-pressed="false">Today</button>
+              <button type="button" data-range="all" aria-pressed="true">Since start</button>
+            </div>
+          </div>
+          <div class="chart" id="chart" role="img" aria-label="Portfolio value over time"></div>
+          <p class="chart-foot muted" id="chartFoot"></p>
+        </div>
+      </div>
+      <div class="attn" id="attn" role="region" aria-labelledby="attnH" aria-live="polite">
+        <div class="attn-head"><h2 id="attnH">Needs your attention</h2><span class="attn-count" id="attnCount"></span></div>
+        <ul class="attn-list" id="attnList"></ul>
+        <p class="attn-status" id="attnStatus"></p>
+      </div>
+      <div class="latest">
+        <div class="latest-head"><h2>Latest from the system</h2><a href="#/decisions">All decisions</a></div>
+        <p id="latestLine" class="latest-line"></p>
+      </div>
+    </section>
+
+    <!-- Markets -->
+    <section class="page" data-page="markets" aria-labelledby="pMarkets" hidden>
+      <div class="page-head">
+        <h1 id="pMarkets" class="page-title">Markets</h1>
+        <div class="seg" role="group" aria-label="Market chart range">
+          <button type="button" data-mrange="1d" aria-pressed="true">Day</button>
+          <button type="button" data-mrange="1m" aria-pressed="false">Month</button>
+        </div>
+      </div>
+      <p class="lede" id="mStatus">Loading market data</p>
+      <div class="indices" id="indices"></div>
+      <p class="hint muted" id="mNote"></p>
+    </section>
+
+    <!-- Holdings -->
+    <section class="page" data-page="holdings" aria-labelledby="pHoldings" hidden>
+      <div class="page-head"><h1 id="pHoldings" class="page-title">Holdings</h1><p class="muted" id="hNote"></p></div>
+      <div class="table-wrap"><table class="grid" id="holdings">
+        <thead><tr><th scope="col">Stock</th><th scope="col" class="r hide-s">Shares</th><th scope="col" class="r hide-s">Avg cost</th><th scope="col" class="r">Price</th><th scope="col" class="r">Value</th><th scope="col" class="r">Profit</th><th scope="col" class="r hide-s">Today</th><th scope="col" class="hide-s">Exit plan</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="hint muted">Select a stock to see why it was bought, the news behind it, and its exit plan.</p>
+    </section>
+
+    <!-- Trades -->
+    <section class="page" data-page="trades" aria-labelledby="pTrades" hidden>
+      <div class="page-head">
+        <h1 id="pTrades" class="page-title">Trades</h1>
+        <div class="seg" role="group" aria-label="Trade list">
+          <button type="button" data-list="fills" aria-pressed="true">Buys and sells</button>
+          <button type="button" data-list="closed" aria-pressed="false">Completed</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table class="grid" id="trades"><thead></thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- Decisions -->
+    <section class="page" data-page="decisions" aria-labelledby="pDecisions" hidden>
+      <div class="page-head">
+        <h1 id="pDecisions" class="page-title">Decisions</h1>
+        <div class="seg" role="group" aria-label="Filter decisions">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="buy" aria-pressed="false">Bought</button>
+          <button type="button" data-filter="wait" aria-pressed="false">Waiting</button>
+          <button type="button" data-filter="skip" aria-pressed="false">Skipped</button>
+        </div>
+      </div>
+      <p class="lede">Every time a story could lead to a trade, the system records what it decided and why, before any order is placed.</p>
+      <ol class="feed" id="feed"></ol>
+    </section>
+
+    <!-- News -->
+    <section class="page" data-page="news" aria-labelledby="pNews" hidden>
+      <div class="page-head"><h1 id="pNews" class="page-title">News sources</h1></div>
+      <p class="lede">The scheduler reads these four sources every 5 minutes. Each story is saved with its link, publisher and time; copies of the same story are grouped so they count once.</p>
+      <div class="sources" id="sources"></div>
+      <div class="page-head sub-head">
+        <h2>Latest stories</h2>
+        <div class="seg" role="group" aria-label="Filter stories by source" id="newsFilter"></div>
+      </div>
+      <div class="table-wrap"><table class="grid news" id="news">
+        <thead><tr><th scope="col">Seen (ET)</th><th scope="col">Story</th><th scope="col" class="hide-s">Stocks</th><th scope="col">What happened</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <!-- Rules -->
+    <section class="page" data-page="rules" aria-labelledby="pRules" hidden>
+      <h1 id="pRules" class="page-title">Rules and health</h1>
+      <div class="rules-grid">
+        <div class="panel"><h2>Trading rules</h2><ul class="kv" id="rules"></ul></div>
+        <div class="panel"><h2>Services</h2><ul class="kv" id="services"></ul></div>
+      </div>
+      <div class="panel about"><h2>About these numbers</h2><p id="about"></p></div>
+    </section>
+
+    <footer class="foot muted">Anchorline Capital · Alpaca paper account, no real money. A short run of results is not evidence of a lasting edge.</footer>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-head">
+    <h2 id="sheetTitle">Trade</h2>
+    <button type="button" class="close" id="closeSheet" aria-label="Close trade details">Close</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/app.js" defer></script>
+</body>
+</html>

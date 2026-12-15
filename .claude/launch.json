@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "anchorline-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "local/server.js"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "anchorline-web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "local/web-server.js"
+      ],
+      "port": 8788
+    }
+  ]
+}

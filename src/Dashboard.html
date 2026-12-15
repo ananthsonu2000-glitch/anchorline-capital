@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchorline Capital</title>
+<style>
+  :root {
+    --bg: #0f1216; --surface: #161b21; --surface-2: #1c232b; --line: #263039; --line-2: #31404c;
+    --text: #e7edf2; --text-2: #a7b4bf; --text-3: #7b8994;
+    --cyan: #6cc7d6; --cyan-dim: #2b5560; --amber: #e3b25a; --amber-dim: #4a3b1d; --red: #ff6b6b; --red-dim: #4a2227;
+    --gain: #7fd1c2; --loss: #e1a084;
+    --sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --r: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.45; }
+  a { color: var(--cyan); }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .muted { color: var(--text-2); } .faint { color: var(--text-3); }
+  .gain { color: var(--gain); } .loss { color: var(--loss); }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 20px 48px; }
+
+  header.top { position: sticky; top: 0; z-index: 5; background: rgba(15,18,22,.96); border-bottom: 1px solid var(--line); }
+  .topbar { max-width: 1320px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .brand { font-weight: 650; letter-spacing: .14em; font-size: 13px; text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+  .brand svg { flex: none; }
+  .env { font: 600 11px/1 var(--sans); letter-spacing: .1em; padding: 6px 9px; border-radius: 6px; border: 1px solid; white-space: nowrap; }
+  .env.demo { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
+  .env.paper { color: var(--cyan); border-color: var(--cyan); background: #12323a; }
+  nav.tabs { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+  nav.tabs button, .btn { background: transparent; color: var(--text-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font: 500 13px var(--sans); cursor: pointer; }
+  nav.tabs button[aria-selected="true"] { color: var(--text); border-color: var(--cyan-dim); background: var(--surface-2); }
+  .btn:hover, nav.tabs button:hover { color: var(--text); border-color: var(--line-2); }
+  .btn.warn { color: var(--amber); border-color: var(--amber-dim); }
+  .btn.primary { color: var(--bg); background: var(--cyan); border-color: var(--cyan); }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .rolebox { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+  .rolebox select { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: 13px var(--sans); }
+
+  .demo-banner { border: 1px solid var(--amber-dim); background: #1d1810; color: #e9d3a6; padding: 10px 14px; border-radius: var(--r); margin: 16px 0 0; font-size: 13px; }
+  .status { margin: 18px 0 14px; padding: 16px 18px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); display: flex; gap: 14px; align-items: flex-start; }
+  .status .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; flex: none; background: var(--cyan); }
+  .status.amber .dot { background: var(--amber); } .status.red .dot { background: var(--red); }
+  .status h1 { margin: 0; font-size: 17px; font-weight: 550; }
+  .status .meta { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+
+  .attention { display: grid; gap: 8px; margin-bottom: 18px; }
+  .att { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); border-left-width: 3px; background: var(--surface); font-size: 14px; }
+  .att.red { border-left-color: var(--red); background: #1d1517; } .att.amber { border-left-color: var(--amber); }
+  .att b { font-weight: 600; } .att .d { color: var(--text-2); font-size: 13px; }
+  .att.ok { border-left-color: var(--cyan-dim); color: var(--text-2); }
+
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; min-width: 0; }
+  .kpi .l { font-size: 12px; color: var(--text-2); }
+  .kpi .v { font-size: 22px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .s { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .kpi.wide { grid-column: span 2; }
+  .bar { display: block; height: 6px; background: var(--surface-2); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; background: var(--cyan); border-radius: 4px; }
+
+  .grid2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; margin-top: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; min-width: 0; }
+  .card h2 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin: 0 0 10px; }
+  .card h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text-3); margin-left: 6px; }
+  section.card { margin-top: 14px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; color: var(--text-3); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.r, th.r { text-align: right; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--surface-2); }
+  .scroll { overflow-x: auto; }
+
+  .chip { display: inline-block; font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 5px; border: 1px solid var(--line-2); color: var(--text-2); white-space: nowrap; transition: background-color .6s ease, color .6s ease; }
+  .chip.buy, .chip.ok, .chip.filled, .chip.gain, .chip.success, .chip.verified, .chip.open { color: var(--cyan); border-color: var(--cyan-dim); }
+  .chip.wait, .chip.pending, .chip.partially_filled, .chip.accepted, .chip.degraded, .chip.closing, .chip.not_configured, .chip.unscored, .chip.pending_entry { color: var(--amber); border-color: var(--amber-dim); }
+  .chip.unavailable, .chip.unknown_order, .chip.error, .chip.uncertain, .chip.rejected { color: var(--red); border-color: var(--red-dim); }
+  .chip.loss, .chip.fail { color: var(--loss); border-color: #4b3329; }
+  .chip.changed { background: var(--cyan-dim); color: var(--text); }
+
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .timeline li { display: grid; grid-template-columns: 112px 78px 1fr; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); align-items: start; }
+  .timeline li[role="button"] { cursor: pointer; } .timeline li[role="button"]:hover { background: var(--surface-2); }
+  .timeline li[hidden] { display: none; }
+  td.note, .attention .x, .evidence a { overflow-wrap: anywhere; }
+  .timeline .t { font-size: 12px; color: var(--text-3); }
+  .timeline .x { font-size: 14px; }
+  .timeline .x b { font-weight: 600; }
+
+  .contrib { display: grid; gap: 7px; }
+  .contrib .row { display: grid; grid-template-columns: 58px 1fr 96px; gap: 8px; align-items: center; font-size: 13px; }
+  .contrib .track { height: 8px; background: var(--surface-2); border-radius: 4px; position: relative; }
+  .contrib .track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+
+  svg.curve { width: 100%; height: 200px; display: block; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .kv { display: grid; grid-template-columns: minmax(140px, 42%) 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv dt { color: var(--text-3); } .kv dd { margin: 0; }
+
+  /* Evidence panel */
+  dialog.panel { width: min(880px, 96vw); max-height: 92vh; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); color: var(--text); padding: 0; }
+  dialog.panel::backdrop { background: rgba(5,7,9,.7); }
+  .panel-h { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--line); padding: 14px 18px; display: flex; align-items: center; gap: 12px; z-index: 1; }
+  .panel-h h3 { margin: 0; font-size: 17px; font-weight: 600; }
+  .panel-b { padding: 6px 18px 20px; overflow-y: auto; }
+  .panel-b h4 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin: 18px 0 8px; font-weight: 600; }
+  .evidence { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--bg); }
+  .evidence .ex { font-size: 13px; color: var(--text-2); margin-top: 6px; max-height: 120px; overflow: auto; }
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .checks li { display: grid; grid-template-columns: 22px 170px 1fr; gap: 8px; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  .checks .ic { font-family: var(--mono); }
+  .verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .verdict { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .verdict .big { font-size: 20px; margin-top: 4px; }
+  .note { font-size: 12px; color: var(--text-3); }
+  .fixture-note { font-size: 12px; color: var(--amber); }
+
+  .center-card { max-width: 640px; margin: 24px auto; }
+  .hero { font-size: 34px; margin: 6px 0; }
+  .err { padding: 30px; text-align: center; color: var(--text-2); }
+  .pause-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .pause-form input { flex: 1; min-width: 180px; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 7px 10px; font: 13px var(--sans); }
+  footer.honest { margin-top: 18px; font-size: 13px; color: var(--text-2); border-top: 1px solid var(--line); padding-top: 12px; }
+
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi.wide { grid-column: span 1; } }
+  @media (max-width: 860px) { .grid2, .two { grid-template-columns: 1fr; } }
+  @media (max-width: 620px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi.wide { grid-column: span 2; }
+    .kpi .v { font-size: 19px; }
+    .timeline li { grid-template-columns: 1fr; gap: 3px; }
+    .checks li { grid-template-columns: 22px 1fr; } .checks li .cd { grid-column: 2; }
+    .verdicts { grid-template-columns: 1fr; }
+    nav.tabs { margin-left: 0; width: 100%; } nav.tabs button { flex: 1; }
+    .topbar { gap: 10px; }
+    header.top { position: static; }
+    .hide-sm { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="topbar">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2" fill="none" stroke="#6cc7d6" stroke-width="1.6"/><path d="M12 7.5V20M7 12h10M4.5 14.5c1 3.4 4 5.5 7.5 5.5s6.5-2.1 7.5-5.5" fill="none" stroke="#6cc7d6" stroke-width="1.6" stroke-linecap="round"/></svg>
+      Anchorline Capital
+    </div>
+    <span id="env" class="env" role="status"></span>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Views"></nav>
+    <label class="rolebox" id="rolebox" hidden>Demo role
+      <select id="roleSel" aria-label="Demo role (fixture demo only)">
+        <option value="investment_head">Investment Head</option><option value="owner">Owner</option><option value="family">Family</option>
+      </select>
+    </label>
+  </div>
+</header>
+<main class="wrap" id="main" tabindex="-1"><div class="err">Loading…</div></main>
+<dialog class="panel" id="panel" aria-labelledby="panelTitle">
+  <div class="panel-h"><h3 id="panelTitle">Evidence</h3><span style="flex:1"></span><button class="btn" id="panelClose" aria-label="Close evidence panel">Close (Esc)</button></div>
+  <div class="panel-b" id="panelBody"></div>
+</dialog>
+<script>
+var BOOT = <?!= bootstrap ?>;
+(function () {
+  'use strict';
+  var state = { role: 'investment_head', view: 'head', session: null, data: null, prevChips: {} };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- transport ----------
+  function call(fn, args) {
+    args = args || [];
+    if (BOOT.mode === 'static_demo') return Promise.resolve(staticCall(fn, args));
+    var full = args.concat([BOOT.token || null, state.role]);
+    if (BOOT.mode === 'local_rpc') {
+      return fetch('rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: fn, args: full }) }).then(function (r) { return r.json(); });
+    }
+    return new Promise(function (res, rej) {
+      var run = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+      run[fn].apply(run, full);
+    });
+  }
+  function staticCall(fn, args) {
+    var s = BOOT.snapshot;
+    if (fn === 'api_session') return s.roles[state.role];
+    if (fn === 'api_view') return s.views[args[0]];
+    if (fn === 'api_trade') return s.trades[args[0]] || { error: 'not_found' };
+    if (fn === 'api_decision') return s.decisions[args[0]] || { error: 'not_found' };
+    if (fn === 'api_setEntryPause') return { error: 'read_only', message: 'The static demo is read-only. Use the local preview to try the pause control.' };
+    return { error: 'unknown' };
+  }
+
+  // ---------- formatting ----------
+  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(n, signed) {
+    if (n === null || n === undefined || isNaN(n)) return '<span class="faint" title="Data missing">n/a</span>';
+    var v = Math.abs(Number(n)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var s = (Number(n) < 0 ? '−' : (signed && Number(n) > 0 ? '+' : '')) + '$' + v;
+    var cls = signed ? (Number(n) > 0 ? 'gain' : Number(n) < 0 ? 'loss' : '') : '';
+    return '<span class="num ' + cls + '">' + s + '</span>';
+  }
+  function pct(n, dp, signed) {
+    if (n === null || n === undefined || isNaN(n)) return '<span class="faint">n/a</span>';
+    var v = (Number(n) * 100).toFixed(dp === undefined ? 2 : dp);
+    var cls = signed ? (Number(n) > 0 ? 'gain' : Number(n) < 0 ? 'loss' : '') : '';
+    return '<span class="num ' + cls + '">' + (signed && Number(n) > 0 ? '+' : '') + v + '%</span>';
+  }
+  function et(iso) {
+    if (!iso) return '<span class="faint">never</span>';
+    var d = new Date(iso);
+    var s = d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    return '<span class="num">' + esc(s) + ' ET</span>';
+  }
+  function chip(label, cls, key) {
+    var changed = key && state.prevChips[key] && state.prevChips[key] !== label;
+    if (key) state.prevChips[key] = label;
+    return '<span class="chip ' + esc(cls || label) + (changed ? ' changed' : '') + '">' + esc(String(label).replace(/_/g, ' ')) + '</span>';
+  }
+
+  // ---------- chrome ----------
+  function setEnv(env) {
+    var e = $('env');
+    e.className = 'env ' + env.env;
+    e.textContent = env.label;
+    e.title = env.detail;
+  }
+  function renderTabs() {
+    var names = { head: 'Investment Head', family: 'Family', owner: 'Owner' };
+    var views = (state.session && state.session.views) || [];
+    $('tabs').innerHTML = views.map(function (v) {
+      return '<button role="tab" aria-selected="' + (v === state.view) + '" data-view="' + v + '">' + names[v] + '</button>';
+    }).join('');
+    Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function () { state.view = b.getAttribute('data-view'); renderTabs(); load(); });
+    });
+  }
+
+  // ---------- views ----------
+  function statusClass(o) {
+    if (o.attention.some(function (a) { return a.level === 'red'; })) return 'red';
+    if (o.attention.length) return 'amber';
+    return '';
+  }
+
+  function curve(points, start, demo) {
+    if (!points || points.length < 2) return '<p class="muted">Not enough reconciled snapshots for a curve yet.</p>';
+    var W = 640, H = 200, P = 28;
+    var ys = points.map(function (p) { return p.equity; }).concat(start ? [start] : []);
+    var min = Math.min.apply(null, ys), max = Math.max.apply(null, ys);
+    // Keep a minimum visible span (±0.5% of the reference equity) so small moves do not look like crashes.
+    var ref = start || ys[0], half = Math.max(ref * 0.005, (max - min) / 2 * 1.1), mid = (max + min) / 2;
+    min = mid - half; max = mid + half;
+    var t0 = new Date(points[0].t).getTime(), t1 = new Date(points[points.length - 1].t).getTime();
+    var x = function (t) { return P + (W - 2 * P) * ((new Date(t).getTime() - t0) / Math.max(1, t1 - t0)); };
+    var y = function (v) { return H - P + 4 - (H - 2 * P) * ((v - min) / (max - min)); };
+    var d = points.map(function (p, i) { return (i ? 'L' : 'M') + x(p.t).toFixed(1) + ' ' + y(p.equity).toFixed(1); }).join(' ');
+    var last = points[points.length - 1];
+    var base = start ? '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(start) + '" y2="' + y(start) + '" stroke="#31404c" stroke-dasharray="4 4"/><text x="' + (W - P) + '" y="' + (y(start) - 6) + '" fill="#7b8994" font-size="11" text-anchor="end">start ' + Math.round(start).toLocaleString() + '</text>' : '';
+    return '<svg class="curve" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Equity curve from ' + Math.round(points[0].equity) + ' to ' + Math.round(last.equity) + ' dollars">' +
+      base + '<path d="' + d + '" fill="none" stroke="#6cc7d6" stroke-width="1.8"/>' +
+      '<circle cx="' + x(last.t) + '" cy="' + y(last.equity) + '" r="3" fill="#6cc7d6"/>' +
+      '<text x="' + P + '" y="14" fill="#7b8994" font-size="11">' + Math.round(max).toLocaleString() + '</text><text x="' + P + '" y="' + (H - 6) + '" fill="#7b8994" font-size="11">' + Math.round(min).toLocaleString() + '</text></svg>' +
+      '<p class="note">Equity from reconciled ' + (demo ? 'fake-broker (fixture)' : 'Alpaca Paper') + ' account snapshots (' + points.length + ' points). Dashed line: equity at activation.</p>';
+  }
+
+  function contributors(list) {
+    if (!list.length) return '<p class="muted">No position-level P&amp;L today.</p>';
+    var m = Math.max.apply(null, list.map(function (c) { return Math.abs(c.pnl); })) || 1;
+    return '<div class="contrib">' + list.map(function (c) {
+      var w = Math.abs(c.pnl) / m * 50;
+      var style = c.pnl >= 0 ? 'left:50%;width:' + w + '%;background:var(--gain)' : 'right:50%;width:' + w + '%;background:var(--loss)';
+      return '<div class="row"><span class="num">' + esc(c.symbol) + '</span><span class="track"><i style="' + style + '"></i></span><span style="text-align:right">' + money(c.pnl, true) + '</span></div>';
+    }).join('') + '</div><p class="note">Today: intraday unrealized change of held positions plus P&amp;L realized today, from confirmed fills.</p>';
+  }
+
+  function head(o) {
+    var k = o.kpis;
+    var h = '';
+    if (o.env.env === 'demo') h += '<div class="demo-banner"><b>DEMO · FIXTURE DATA.</b> ' + esc(o.env.detail) + ' Every headline is marked [FIXTURE]; evidence links are illustrative.</div>';
+    h += '<div class="status ' + statusClass(o) + '"><span class="dot" aria-hidden="true"></span><div><h1>' + esc(o.status_line) + '</h1>' +
+      '<div class="meta">Market: ' + esc(o.market.reason) + ' · generated ' + esc(o.generated_et) + '</div></div></div>';
+    h += '<div class="attention" aria-label="Needs attention">' + (o.attention.length ? o.attention.map(function (a) {
+      return '<div class="att ' + a.level + '" role="' + (a.level === 'red' ? 'alert' : 'note') + '"><b>' + esc(a.title) + '</b><div class="d">' + esc(a.detail) + '</div></div>';
+    }).join('') : '<div class="att ok">Nothing needs your attention.</div>') + '</div>';
+    var prog = Math.min(100, o.progress.completed / o.progress.target * 100);
+    h += '<div class="kpis">' +
+      kpi('Portfolio equity', money(k.equity), 'Return since activation ' + pct(k.return_since_start, 2, true)) +
+      kpi('Change since last close', money(k.change_since_close, true), pct(k.change_since_close_pct, 2, true) + ' vs ' + (k.last_close_equity === null ? 'n/a' : money(k.last_close_equity))) +
+      kpi('Realized P&amp;L', money(k.realized_pnl_total, true), 'Today ' + money(k.realized_pnl_today, true) + ' · from fills') +
+      kpi('Unrealized P&amp;L', money(k.unrealized_pnl, true), o.positions.length + ' open position' + (o.positions.length === 1 ? '' : 's')) +
+      kpi('Cash', money(k.cash), 'Open exposure ' + money(k.open_exposure)) +
+      kpi('Completed trades', '<span class="num">' + o.progress.completed + '</span><span class="faint num"> / ' + o.progress.target + '</span>', '<span class="bar" aria-hidden="true"><i style="width:' + prog + '%"></i></span>') +
+      kpi('Last broker reconciliation', et(k.last_reconciled_at), 'Alpaca state ' + chip(k.broker_status, k.broker_status === 'verified' ? 'verified' : 'uncertain', 'broker'), true) +
+      kpi('Last news check', et(k.last_news_check_at), 'Most recent successful source poll', true) +
+      kpi('Operating cost today', '<span class="num">$' + Number(o.costs.known_total_usd).toFixed(4) + '</span>', o.costs.unknown_services.length ? '+ unknown: ' + esc(o.costs.unknown_services.join(', ')) : 'All costs known', true) +
+      '</div>';
+    h += '<div class="grid2"><div class="card"><h2>Equity curve</h2>' + curve(o.equity_curve, k.start_equity, o.env.env === 'demo') + '</div>' +
+      '<div class="card"><h2>What drove today</h2>' + contributors(o.contributors) + '</div></div>';
+    h += '<section class="card"><h2>What we own and why <span class="hint">select a row for the full evidence</span></h2>' + positions(o.positions) + '</section>';
+    h += '<section class="card"><h2>Decision timeline <span class="hint">buys, waits, skips, fills and exits — newest first</span></h2>' + timeline(o.timeline) + '</section>';
+    h += '<section class="card"><h2>Completed trades <span class="hint">money and prediction are judged separately</span></h2>' + trades(o.trades) + '</section>';
+    h += '<div class="two"><section class="card"><h2>Learning: signal and source scores</h2>' + learning(o.learning) + '</section>' +
+      '<section class="card"><h2>Sources and services</h2>' + health(o.health) + '</section></div>';
+    h += '<div class="two"><section class="card"><h2>Active rules <span class="hint">policy v' + esc(o.policy.version) + '</span></h2>' + policy(o.policy) + pauseControl(o.pause) + '</section>' +
+      '<section class="card"><h2>Daily service usage and cost basis</h2>' + costs(o.costs) + '</section></div>';
+    h += '<footer class="honest"><b>What this pilot can and cannot show.</b> ' + esc(o.progress.note) + ' ' + (o.env.env === 'demo' ? 'These are fixture results from a scripted scenario, not Alpaca Paper results.' : 'Results are from the Alpaca Paper account only.') + '</footer>';
+    return h;
+  }
+  function kpi(l, v, s, wide) { return '<div class="kpi' + (wide ? ' wide' : '') + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + (s || '') + '</div></div>'; }
+
+  function positions(list) {
+    if (!list.length) return '<p class="muted">No open positions.</p>';
+    return '<div class="scroll"><table><thead><tr><th>Symbol</th><th>Status</th><th class="r">Qty</th><th class="r">Avg fill</th><th class="r">Last</th><th class="r">Unrealized</th><th class="hide-sm">Why we own it</th><th>Exit plan</th></tr></thead><tbody>' +
+      list.map(function (p) {
+        return '<tr class="click" tabindex="0" role="button" data-pos="' + p.id + '" aria-label="Open evidence for ' + esc(p.symbol) + '"><td class="num"><b>' + esc(p.symbol) + '</b></td><td>' + chip(p.status, p.status, 'pos' + p.id) + '</td>' +
+          '<td class="r num">' + (p.qty === null ? 'n/a' : p.qty) + '</td><td class="r num">' + (p.avg_entry || 'n/a') + '</td><td class="r num">' + (p.price || 'n/a') + '</td><td class="r">' + money(p.unrealized, true) + '</td>' +
+          '<td class="hide-sm">' + esc(p.why) + '</td><td class="num" style="font-size:12px">stop ' + p.stop + '<br>target ' + p.target + '<br>by ' + esc(p.exit_deadline_et) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function timeline(items) {
+    if (!items.length) return '<p class="muted">No decisions yet. Quiet periods are expected when evidence is weak.</p>';
+    var SHOW = 12;
+    var more = items.length > SHOW ? '<button class="btn" id="moreTimeline" aria-expanded="false" style="margin-top:10px">Show all ' + items.length + ' entries</button>' : '';
+    return '<ul class="timeline" id="timelineList">' + items.map(function (i, n) {
+      var target = i.position_id ? 'data-pos="' + i.position_id + '"' : (i.decision_id ? 'data-dec="' + i.decision_id + '"' : '');
+      var cls = i.kind === 'closed' ? i.outcome : (i.kind === 'fill' ? 'filled' : i.outcome);
+      return '<li ' + (n >= SHOW ? 'hidden ' : '') + (target ? 'role="button" tabindex="0" ' + target : '') + '><span class="t">' + et(i.at) + '</span><span>' + chip(i.outcome, cls) + '</span><span class="x"><b class="num">' + esc(i.symbol) + '</b> ' + esc(i.text) + '</span></li>';
+    }).join('') + '</ul>' + more;
+  }
+
+  function trades(list) {
+    if (!list.length) return '<p class="muted">No completed trades yet. A trade counts once its position is fully closed and confirmed by Alpaca.</p>';
+    return '<div class="scroll"><table><thead><tr><th>Symbol</th><th>Closed</th><th class="r">Qty</th><th class="r">Entry → exit</th><th class="r">Realized</th><th>Made money?</th><th>Prediction held?</th><th class="r hide-sm">vs benchmark</th><th>Exit</th></tr></thead><tbody>' +
+      list.map(function (t) {
+        return '<tr class="click" tabindex="0" role="button" data-pos="' + t.id + '"><td class="num"><b>' + esc(t.symbol) + '</b></td><td>' + esc(t.closed_et) + '</td><td class="r num">' + t.qty + '</td><td class="r num">' + t.entry + ' → ' + t.exit + '</td>' +
+          '<td class="r">' + money(t.pnl, true) + '</td><td>' + chip(t.made_money ? 'yes' : 'no', t.made_money ? 'gain' : 'loss') + '</td><td>' + chip(t.prediction_result, t.prediction_result) + '</td>' +
+          '<td class="r hide-sm">' + (t.excess_return === null ? '<span class="faint">unscored</span>' : pct(t.excess_return, 2, true) + ' <span class="faint">vs ' + esc(t.benchmark) + '</span>') + '</td><td>' + esc(t.exit_reason) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function learning(list) {
+    if (!list.length) return '<p class="muted">No completed predictions yet. Every signal starts at 50%.</p>';
+    return '<div class="scroll"><table><thead><tr><th>Signal / source</th><th class="r">Score</th><th class="r">Scored</th><th class="r">Unscored</th><th>Effect</th></tr></thead><tbody>' + list.map(function (s) {
+      return '<tr><td class="num" style="font-size:12px">' + esc(s.key) + '</td><td class="r">' + pct(s.score, 0) + '</td><td class="r num">' + s.successes + '/' + s.scored + '</td><td class="r num">' + s.unscored + '</td><td>' +
+        (s.kind === 'source' ? '<span class="faint">usefulness of trading this source</span>' : (s.gated ? chip('needs confirmation', 'wait') : (s.scored < 3 ? '<span class="faint">sample &lt; 3</span>' : chip('eligible', 'ok')))) + '</td></tr>';
+    }).join('') + '</tbody></table></div><p class="note">score = (successes + 2) / (scored + 4). Below 40% after 3 scored predictions, the signal needs independent confirmation.</p>';
+  }
+
+  var HEALTH_TEXT = { ok: 'ok', unavailable: 'feed unavailable', degraded: 'degraded', not_configured: 'not configured', unknown: 'not checked' };
+  function health(list) {
+    return '<table><tbody>' + list.map(function (h) {
+      var label = h.service === 'alpaca' && h.status === 'unavailable' ? 'broker unreachable' : (HEALTH_TEXT[h.status] || h.status);
+      return '<tr><td>' + esc(h.label) + '</td><td>' + chip(label, h.status === 'unknown' ? '' : h.status, 'h' + h.service) + '</td><td class="note">' + (h.last_success_at ? 'ok ' + et(h.last_success_at) : '') + (h.status !== 'ok' && h.last_error ? '<br>' + esc(h.last_error) : '') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+
+  function policy(p) {
+    return '<dl class="kv">' + p.settings.map(function (s) { return '<dt>' + esc(s[0]) + '</dt><dd class="num">' + esc(s[1]) + '</dd>'; }).join('') + '</dl>';
+  }
+
+  function pauseControl(pause) {
+    var paused = pause && pause.paused;
+    return '<div class="pause-form" role="group" aria-label="Pause new entries"><span>' + (paused ? chip('entries paused', 'wait') : chip('entries enabled', 'ok')) + '</span>' +
+      (paused ? '<button class="btn primary" id="resumeBtn">Resume new entries</button>' :
+        '<input id="pauseReason" placeholder="Reason (optional)" aria-label="Reason for pausing"><button class="btn warn" id="pauseBtn">Pause new entries</button>') +
+      '</div><p class="note">Pausing stops new buys only. Reconciliation, exit management and reports keep running. The pause persists until resumed.</p>';
+  }
+
+  function costs(c) {
+    return '<table><thead><tr><th>Service</th><th class="r">Calls</th><th class="r">Est. USD</th><th>Basis</th></tr></thead><tbody>' + c.rows.map(function (r) {
+      var cost = r.est_cost_usd === null ? '<span class="faint">unknown</span>' : '<span class="num">' + Number(r.est_cost_usd).toFixed(4) + '</span>';
+      return '<tr><td>' + esc(r.service) + '</td><td class="r num">' + r.calls + '</td><td class="r">' + cost + '</td><td class="note">' + chip(r.cost_basis.replace('verified_zero', 'verified $0'), r.cost_basis === 'verified_zero' ? 'ok' : (r.cost_basis === 'estimate' ? 'wait' : '')) + ' ' + esc(r.basis_text) + '</td></tr>';
+    }).join('') + '<tr><td>neon</td><td class="r faint">—</td><td class="r faint">unknown</td><td class="note">' + esc(c.neon_basis) + '</td></tr></tbody></table>';
+  }
+
+  function owner(o) {
+    var h = '';
+    if (o.env.env === 'demo') h += '<div class="demo-banner"><b>DEMO · FIXTURE DATA.</b> ' + esc(o.env.detail) + '</div>';
+    h += '<div class="card center-card"><h2>Portfolio summary</h2><div class="hero">' + money(o.equity) + '</div>' +
+      '<div class="muted">' + money(o.change_since_close, true) + ' since last close · ' + pct(o.return_since_start, 2, true) + ' since activation</div>' +
+      '<dl class="kv" style="margin-top:14px"><dt>Cash</dt><dd>' + money(o.cash) + '</dd><dt>Realized P&amp;L</dt><dd>' + money(o.realized, true) + '</dd><dt>Unrealized P&amp;L</dt><dd>' + money(o.unrealized, true) + '</dd>' +
+      '<dt>Completed trades</dt><dd class="num">' + o.progress.completed + ' of ' + o.progress.target + '</dd><dt>Status</dt><dd>' + esc(o.status_line) + '</dd></dl>' +
+      '<h2 style="margin-top:18px">Latest material change</h2><p>' + esc(o.latest_change) + '</p>' +
+      (o.problems.length ? '<h2>Operational problems</h2><ul>' + o.problems.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') +
+      curve(o.equity_curve, o.start_equity, o.env.env === 'demo') + '<p class="note">' + esc(o.progress.note) + '</p></div>';
+    return h;
+  }
+
+  function family(f) {
+    var h = '';
+    if (f.env.env === 'demo') h += '<div class="demo-banner"><b>DEMO · FIXTURE DATA.</b> The allocation below is fictional and exists only in the demo.</div>';
+    if (!f.configured) return h + '<div class="card center-card"><h2>Family view · ' + esc(f.family_id) + '</h2><p>' + esc(f.message) + '</p><p class="note">The investment head can configure the share by email ("FAMILY ' + esc(f.family_id) + ' SHARE 7.5%") or with setFamilyAllocation().</p></div>';
+    return h + '<div class="card center-card"><h2>' + esc(f.label) + '</h2><div class="hero">' + money(f.value) + '</div>' +
+      '<div class="muted">' + money(f.change_since_close, true) + ' since last close · ' + pct(f.return_since_start, 2, true) + ' since activation</div>' +
+      '<dl class="kv" style="margin-top:14px"><dt>Configured share</dt><dd class="num">' + f.share_pct + '%</dd><dt>Share effective</dt><dd>' + esc(f.allocation_effective_et) + '</dd><dt>Values as of</dt><dd>' + esc(f.as_of_et || 'n/a') + '</dd></dl>' +
+      '<p class="note" style="margin-top:12px">' + esc(f.note) + '</p></div>';
+  }
+
+  // ---------- evidence panel ----------
+  var lastFocus = null;
+  function openPanel(title, html) {
+    lastFocus = document.activeElement;
+    $('panelTitle').textContent = title;
+    $('panelBody').innerHTML = html;
+    var d = $('panel');
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    $('panelClose').focus();
+  }
+  function closePanel() { var d = $('panel'); if (d.close) d.close(); else d.removeAttribute('open'); if (lastFocus) lastFocus.focus(); }
+  $('panelClose').addEventListener('click', closePanel);
+  $('panel').addEventListener('close', function () { if (lastFocus) lastFocus.focus(); });
+
+  function checksList(checks) {
+    if (!checks || !checks.length) return '<p class="muted">No rule checks recorded.</p>';
+    return '<ul class="checks">' + checks.map(function (c) {
+      var ic = c.passed ? '<span class="ic gain">✓</span>' : (c.kind === 'wait' ? '<span class="ic" style="color:var(--amber)">…</span>' : '<span class="ic loss">✗</span>');
+      return '<li>' + ic + '<span class="num" style="font-size:12px">' + esc(c.name) + '</span><span class="cd">' + esc(c.detail) + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  function evidenceList(events, isDemo) {
+    return events.map(function (e) {
+      return '<div class="evidence"><div><b>' + esc(e.title) + '</b></div><div class="note">' + esc(e.publisher) + ' · published ' + esc(e.published_et) + ' · first seen ' + esc(e.first_seen_et) + (e.official ? ' · official source' : '') + '</div>' +
+        '<div><a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.url) + '</a>' + (isDemo ? ' <span class="fixture-note">(fixture — illustrative link)</span>' : '') + '</div><div class="ex">' + esc(e.excerpt) + '</div></div>';
+    }).join('');
+  }
+
+  function tradePanel(t) {
+    var p = t.position, r = t.original_rationale.payload, demo = t.env.env === 'demo';
+    var buy = t.decisions.filter(function (d) { return d.outcome === 'buy'; })[0];
+    var h = '';
+    if (demo) h += '<p class="fixture-note">DEMO · FIXTURE DATA — simulated broker and scripted evidence.</p>';
+    h += '<h4>1 · Event and evidence</h4><p class="note">' + (t.cluster ? t.cluster.copies + ' item(s) grouped as one event (' + esc(t.cluster.event_type) + '); syndicated copies are not counted as independent evidence.' : '') + '</p>' + evidenceList(t.events, demo);
+    h += '<h4>2 · What the system believed before entry</h4><p class="note">Recorded ' + esc(t.original_rationale.recorded_et) + ' by ' + esc(t.original_rationale.model) + ' (' + esc(t.original_rationale.prompt_version) + '). Preserved unchanged.</p><dl class="kv">' +
+      kvs([['What changed', r.what_changed], ['Previously known', r.baseline + ' — "' + r.baseline_quote + '"'], ['Why this company', r.exposure_rationale], ['Business impact', r.business_impact],
+        ['Prediction', p.prediction.statement + ' (benchmark ' + p.prediction.benchmark + ', ' + p.prediction.horizon_sessions + ' sessions, expected +' + p.prediction.expected_move_pct + '%)'],
+        ['Uncertainty', r.uncertainty], ['Would invalidate it', r.invalidation], ['Signal', t.original_rationale.signal_key], ['Model confidence', String(r.confidence) + ' (a filter, never sufficient alone)']]) + '</dl>';
+    h += '<h4>3 · Rule checks at entry</h4>' + (buy ? '<p class="note">' + esc(buy.decided_et) + ' — ' + esc(buy.reason) + '</p>' + checksList(buy.checks) : '<p class="muted">No buy decision recorded.</p>');
+    var earlier = t.decisions.filter(function (d) { return d.outcome !== 'buy'; });
+    if (earlier.length) h += '<details style="margin-top:8px"><summary class="muted">' + earlier.length + ' earlier evaluation(s) before entry</summary><ul>' + earlier.map(function (d) { return '<li class="note">' + esc(d.decided_et) + ' · ' + esc(d.outcome) + ' — ' + esc(d.reason) + '</li>'; }).join('') + '</ul></details>';
+    if (buy && buy.sizing) {
+      var s = buy.sizing;
+      h += '<h4>4 · Sizing around what could go wrong</h4><dl class="kv">' + kvs([['Size', s.shares + ' shares ≈ $' + s.notional + ' (bound by ' + s.binding + ')'], ['Estimated loss if wrong', '$' + s.est_loss_if_wrong + ' — ' + s.est_loss_basis],
+        ['Constraints ($)', Object.keys(s.components).map(function (k) { return k + ' ' + s.components[k]; }).join(' · ')],
+        ['Event exposure', '$' + s.theme.existing + ' existing' + (s.theme.symbols.length ? ' (' + s.theme.symbols.join(', ') + ')' : '') + ' → $' + s.theme.after + ' after, cap $' + s.theme.cap + ((s.theme.sibling_ideas || []).length ? '; other ideas from this event: ' + s.theme.sibling_ideas.map(function (x) { return x.symbol + ' (' + x.status + ')'; }).join(', ') : '')]].concat(s.notes.length ? [['Notes', s.notes.join(' ')]] : [])) + '</dl>';
+    }
+    h += '<h4>5 · Orders and fills</h4><div class="scroll"><table><thead><tr><th>client_order_id</th><th>Side</th><th class="r">Qty</th><th>Type</th><th>Status</th><th class="r">Filled</th></tr></thead><tbody>' + t.orders.map(function (o) {
+      return '<tr><td class="num" style="font-size:12px">' + esc(o.client_order_id) + '</td><td>' + esc(o.side + ' (' + o.purpose + ')') + '</td><td class="r num">' + Number(o.qty) + '</td><td>' + esc(o.order_type) + (o.limit_price ? ' @ ' + o.limit_price : '') + '</td><td>' + chip(o.status, o.status) + '</td><td class="r num">' + Number(o.filled_qty) + (o.filled_avg_price ? ' @ ' + o.filled_avg_price : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+    h += '<div class="scroll"><table style="margin-top:8px"><thead><tr><th>Fill time</th><th>Side</th><th class="r">Qty</th><th class="r">Price</th></tr></thead><tbody>' + t.fills.map(function (f) {
+      return '<tr><td>' + esc(f.filled_et) + '</td><td>' + esc(f.side) + '</td><td class="r num">' + Number(f.qty) + '</td><td class="r num">' + Number(f.price) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+    var sl = t.slippage;
+    h += '<p class="note">' + (sl.missing ? esc(sl.note) : 'Entry: ask at decision ' + sl.decision_price + ', average fill ' + sl.avg_fill + ' → ' + (sl.diff >= 0 ? '+' : '') + sl.diff + ' per share (' + sl.bps + ' bps, $' + sl.dollars + '). ' + esc(sl.note)) +
+      (t.exit_slippage ? ' Exit: price at exit decision ' + t.exit_slippage.decision_price + ', average fill ' + t.exit_slippage.avg_fill + ' ($' + t.exit_slippage.dollars + ').' : '') + '</p>';
+    h += '<h4>6 · Exit</h4><dl class="kv">' + kvs([['Planned before entry', 'stop −' + (p.exit_plan.stop_pct * 100).toFixed(1) + '%, target +' + (p.exit_plan.target_pct * 100).toFixed(1) + '%, ' + p.exit_plan.time_exit_rule],
+      ['Fill caveat', p.exit_plan.fill_caveat], ['Actual exit', p.exit_detail || (p.status === 'closed' ? p.exit_reason : 'Still open')]]) + '</dl>';
+    if (t.outcome) {
+      var l = t.learning;
+      h += '<h4>7 · Outcome</h4><div class="verdicts"><div class="verdict"><div class="note">Did the trade make money?</div><div class="big">' + money(t.outcome.realized_pnl, true) + '</div><div class="note">From confirmed fills: ' + p.qty_filled + ' sh @ ' + p.avg_entry + ' → ' + p.avg_exit + '</div></div>' +
+        '<div class="verdict"><div class="note">Did the original prediction hold?</div><div class="big">' + chip(t.outcome.prediction, t.outcome.prediction) + '</div><div class="note">' + (l && l.excess_return !== null ? 'Stock ' + (l.stock_return * 100).toFixed(2) + '% vs ' + esc(l.benchmark) + ' ' + (l.benchmark_return * 100).toFixed(2) + '% over the same holding period' : esc(l ? l.unscored_reason : 'pending')) + '</div></div></div>';
+      if (l) h += '<h4>8 · Learning update</h4><dl class="kv">' + kvs([['Signal', l.signal_key + ': ' + (l.signal_old_score * 100).toFixed(0) + '% → ' + (l.signal_new_score * 100).toFixed(0) + '% (scored sample ' + l.signal_old_n + ' → ' + l.signal_new_n + ')'],
+        ['Source usefulness', l.source_key + ': ' + (l.source_old_score * 100).toFixed(0) + '% → ' + (l.source_new_score * 100).toFixed(0) + '%'], ['Effect on future trades', l.eligibility_effect]]) + '</dl>';
+    }
+    return h;
+  }
+  function kvs(rows) { return rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join(''); }
+
+  function decisionPanel(d) {
+    var h = d.env.env === 'demo' ? '<p class="fixture-note">DEMO · FIXTURE DATA</p>' : '';
+    h += '<p>' + chip(d.decision.outcome, d.decision.outcome) + ' <b>' + esc(d.decision.reason) + '</b></p><p class="note">' + esc(d.decision.decided_et) + '</p>';
+    if (d.idea) {
+      var r = d.idea.payload;
+      h += '<h4>Idea (recorded ' + esc(d.idea.recorded_et) + ')</h4><dl class="kv">' + kvs([['Status', d.idea.status], ['What changed', r.what_changed], ['Previously known', r.baseline], ['Why this company', r.exposure_rationale], ['Prediction', r.prediction], ['Signal', d.idea.signal_key]]) + '</dl>';
+      if (d.idea.validation && d.idea.validation.errors && d.idea.validation.errors.length) h += '<h4>Validation</h4><ul>' + d.idea.validation.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+    }
+    h += '<h4>Rule checks</h4>' + checksList(d.decision.checks);
+    if (d.events.length) h += '<h4>Evidence</h4>' + evidenceList(d.events, d.env.env === 'demo');
+    if (d.position_id) h += '<p><button class="btn" data-pos="' + d.position_id + '">Open the resulting trade</button></p>';
+    return h;
+  }
+
+  function openTrade(id) {
+    call('api_trade', [id]).then(function (t) {
+      if (t.error) return openPanel('Not available', '<p>' + esc(t.message || t.error) + '</p>');
+      openPanel(t.position.symbol + ' · trade #' + t.position.id + ' · ' + t.position.status, tradePanel(t));
+    });
+  }
+  function openDecision(id) {
+    call('api_decision', [id]).then(function (d) {
+      if (d.error) return openPanel('Not available', '<p>' + esc(d.message || d.error) + '</p>');
+      openPanel(d.decision.symbol + ' · ' + d.decision.outcome + ' decision', decisionPanel(d));
+    });
+  }
+
+  function activate(el) {
+    if (el.getAttribute('data-pos')) { if ($('panel').open) closePanel(); openTrade(el.getAttribute('data-pos')); }
+    else if (el.getAttribute('data-dec')) openDecision(el.getAttribute('data-dec'));
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-pos],[data-dec]');
+    if (el) activate(el);
+    if (e.target.id === 'pauseBtn') setPause(true, ($('pauseReason') || {}).value);
+    if (e.target.id === 'resumeBtn') setPause(false, '');
+    if (e.target.id === 'moreTimeline') {
+      Array.prototype.forEach.call(document.querySelectorAll('#timelineList li[hidden]'), function (li) { li.hidden = false; });
+      e.target.remove();
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-pos],[data-dec]')) { e.preventDefault(); activate(e.target); }
+  });
+
+  function setPause(paused, reason) {
+    if (paused && !confirm('Pause NEW entries? Reconciliation, exits and reports keep running.')) return;
+    call('api_setEntryPause', [paused, reason || '']).then(function (r) {
+      if (r.error) { alert(r.message || r.error); return; }
+      load();
+    });
+  }
+
+  // ---------- load ----------
+  function load() {
+    call('api_session').then(function (s) {
+      if (s.error) { $('main').innerHTML = '<div class="err"><h2>Access required</h2><p>' + esc(s.message) + '</p></div>'; return; }
+      state.session = s;
+      setEnv(s.env);
+      if (s.views.indexOf(state.view) < 0) state.view = s.views[0];
+      $('rolebox').hidden = !s.demo;
+      renderTabs();
+      return call('api_view', [state.view]).then(function (v) {
+        if (v.error) { $('main').innerHTML = '<div class="err">' + esc(v.message || v.error) + '</div>'; return; }
+        state.data = v;
+        $('main').innerHTML = state.view === 'head' ? head(v) : (state.view === 'owner' ? owner(v) : family(v));
+      });
+    }).catch(function (e) { $('main').innerHTML = '<div class="err">Could not load: ' + esc(e && e.message ? e.message : e) + '</div>'; });
+  }
+  $('roleSel').addEventListener('change', function () {
+    state.role = $('roleSel').value;
+    state.view = { investment_head: 'head', owner: 'owner', family: 'family' }[state.role];
+    load();
+  });
+  load();
+  if (BOOT.mode !== 'static_demo') setInterval(function () { if (!$('panel').open && document.visibilityState === 'visible') load(); }, 60000);
+})();
+</script>
+</body>
+</html>

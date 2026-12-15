@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anchorline Capital component map</title>
+<meta name="claude:search" content="A components map of Anchorline Capital, a news-driven paper-trading system, drawn as a grid: one row per actor and columns for trigger, input, context, processing, AI and output, with dashed arrows for the flow and pink arrows for feedback loops. Only the Gemini interpretation step sits in the AI column. A table below lists every block with its actor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8fb,#0e1726);--ink:light-dark(#0f1b2d,#e6edf5);--muted:light-dark(#475569,#a3b1c2);--line:light-dark(#d6dde6,#2a3a52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:32px 20px 64px}
+h1{font-weight:800;font-size:clamp(30px,4.2vw,44px);line-height:1.08;margin:0 0 12px}
+h2{font-weight:800;font-size:26px;line-height:1.15;margin:48px 0 10px}
+.lede{font-size:18px;max-width:68ch;margin:0}
+figure{margin:24px 0 0}
+.scroll{overflow-x:auto}
+.map{display:block;width:100%;min-width:1100px;height:auto;background:#f8fafc;border-radius:10px;font-family:Inter,system-ui,sans-serif}
+figcaption{margin-top:10px;font-size:15px;color:var(--muted);max-width:90ch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-weight:700;font-size:14px}
+.tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:13px;font-weight:600;white-space:nowrap;color:#0f1b2d}
+ul{padding-left:20px}li{margin:6px 0;max-width:80ch}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<h1>Anchorline Capital: components map</h1>
+<p class="lede">Each row is an actor and every block sits in the row of whoever actually does that step. The AI column holds one block: Gemini interprets the evidence. Checking, sizing, ordering, reports and learning are all code.</p>
+
+<figure>
+<div class="scroll"><svg id="map" class="map" viewBox="0 0 1700 1110" role="img" aria-label="Components map grid with eight actor rows and six columns: trigger, input, context, processing, AI and output. Only the Gemini row has a block in the AI column."></svg></div>
+<figcaption>Dashed arrows: the flow of one run. Pink arrows: feedback loops that change later decisions. A blank cell means that actor does nothing at that stage.</figcaption>
+</figure>
+
+<h2>Every block and its actor</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Actor</th><th>Column</th><th>Block</th><th>What happens</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+
+<h2>How this answers the earlier feedback</h2>
+<ul>
+<li><strong>AI column placement.</strong> Only "Interpret evidence" is AI. De-duplicating news, the why-now check, sizing, orders and reports are code, so they sit in Processing or Output in the code actors' rows, never in the AI column.</li>
+<li><strong>Actors are components.</strong> Karthik, the scheduler, the news collectors, Gemini, the rules engine, the broker and the dashboard each have their own row.</li>
+<li><strong>Every block has an actor.</strong> Each block sits in exactly one actor's row, and the table above names that actor for every block.</li>
+</ul>
+</main>
+<script>
+{
+const svg=document.getElementById('map');
+const C={T:[260,230,'Trigger'],I:[490,230,'Input'],X:[720,230,'Context'],P:[950,260,'Processing'],A:[1210,220,'AI'],O:[1430,230,'Output']};
+const ST={T:['#eef0ff','#6366f1'],I:['#e6fbff','#06b6d4'],X:['#f8fafc','#64748b'],P:['#fff7ed','#f97316'],A:['#fdf2f8','#db2777'],O:['#f0fdf4','#16a34a']};
+const ROWS=[
+ {id:'k',name:'Karthik',role:'(Investment head)',bg:'#0b2545',tint:'#f3f6ff'},
+ {id:'s',name:'Scheduler',role:'(Apps Script, every 5 min)',bg:'#13315c',tint:'#eef6fb'},
+ {id:'n',name:'News collectors',role:'(Apps Script)',bg:'#1b3a5f',tint:'#fbf8ec'},
+ {id:'g',name:'Gemini',role:'(AI interpretation)',bg:'#3b4a5e',tint:'#fdf0f6'},
+ {id:'r',name:'Rules engine',role:'(Apps Script + Neon)',bg:'#134e4a',tint:'#f0f9f4'},
+ {id:'b',name:'Alpaca Paper',role:'(Broker)',bg:'#4a3b2a',tint:'#f7f4ee'},
+ {id:'d',name:'Dashboard + email',role:'(Vercel, Gmail)',bg:'#7c2d12',tint:'#fff4ec'}
+];
+ROWS.forEach((r,i)=>{r.y=185+i*120;r.h=120;});
+const R=Object.fromEntries(ROWS.map(r=>[r.id,r]));
+const B=[
+ ['k1','k','T','c','Reads morning report',['before the market opens']],
+ ['k2','k','I','c','Emails a rule change',['only his address is accepted']],
+ ['s1','s','T','c','Every 5 minutes',['one run at a time']],
+ ['s2','s','P','c','Check broker first',['orders, fills, positions']],
+ ['n1','n','I','c','News feeds',['SEC, Fed, BLS, Alpaca']],
+ ['n2','n','P','c','Collect + de-duplicate',['one event per story']],
+ ['g1','g','X','c','Event + evidence',['source link and excerpt']],
+ ['g2','g','A','c','Interpret evidence',['what changed, prediction']],
+ ['g3','g','O','c','Trade idea',['a proposal, not an order']],
+ ['r1','r','X','c','Rules in force',['limits, cash, scores']],
+ ['r2','r','P','c','Check + size',['why now? how much at risk?']],
+ ['r3','r','O','c','Buy, wait or skip',['reason saved for each']],
+ ['b1','b','P','c','Order fills',['limit order, no repeats']],
+ ['b2','b','O','c','Fills + positions',['the record of truth']],
+ ['d1','d','P','c','Read the database',['plus live prices']],
+ ['d2','d','O','c','Dashboard + report',['what changed and why']]
+];
+const pos={};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let out='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#db2777"/></marker></defs>';
+out+='<text x="850" y="62" text-anchor="middle" font-size="30" font-weight="800" fill="#0f1b2d">Anchorline Capital: News-Driven Paper Trading · Components Map</text>';
+out+='<rect x="38" y="115" width="1624" height="70" rx="12" fill="#0f2a4a"/><rect x="38" y="150" width="1624" height="35" fill="#0f2a4a"/>';
+out+='<text x="149" y="157" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">Actor</text>';
+for(const k in C){const [x,w,n]=C[k];out+='<line x1="'+x+'" y1="115" x2="'+x+'" y2="185" stroke="#2c4a6e"/><text x="'+(x+w/2)+'" y="157" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">'+n+'</text>';}
+for(const r of ROWS){
+ out+='<rect x="258" y="'+r.y+'" width="1404" height="'+r.h+'" fill="'+r.tint+'"/><line x1="38" y1="'+(r.y+r.h)+'" x2="1662" y2="'+(r.y+r.h)+'" stroke="#dfe5ec"/>';
+ out+='<rect x="38" y="'+r.y+'" width="220" height="'+r.h+'" fill="'+r.bg+'"/>';
+ out+='<text x="148" y="'+(r.y+r.h/2-4)+'" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">'+esc(r.name)+'</text><text x="148" y="'+(r.y+r.h/2+20)+'" text-anchor="middle" font-size="14" fill="#dbe4ee">'+esc(r.role)+'</text>';
+}
+for(const [id,row,col,slot,title,sub] of B){
+ const r=R[row],[cx,cw]=C[col],[f,s]=ST[col];
+ const w=cw-34,h=30+20*sub.length+10,x=cx+17,y=r.y+(r.h-h)/2;
+ pos[id]={x,y,w,h};
+ out+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="9" fill="'+f+'" stroke="'+s+'" stroke-width="'+(col==='A'?2.6:1.8)+'"/>';
+ out+='<text x="'+(x+w/2)+'" y="'+(y+27)+'" text-anchor="middle" font-size="16" font-weight="700" fill="#0f1b2d">'+esc(title)+'</text>';
+ sub.forEach((t,i)=>{out+='<text x="'+(x+w/2)+'" y="'+(y+49+20*i)+'" text-anchor="middle" font-size="14" fill="#334155">'+esc(t)+'</text>';});
+}
+const P=(id,side)=>{const b=pos[id];return side==='r'?[b.x+b.w,b.y+b.h/2]:side==='l'?[b.x,b.y+b.h/2]:side==='t'?[b.x+b.w/2,b.y]:[b.x+b.w/2,b.y+b.h]};
+const A=[
+ ['k1','r','k2','l'],
+ ['k2','b','r1','t','x','new rules',1,[720,640],()=>{const k=pos.k2,r=pos.r1;return 'M'+(k.x+k.w/2)+' '+(k.y+k.h)+' V'+(R.s.y+6)+' H720 V'+(R.r.y+8)+' H'+(r.x+r.w/2)+' V'+r.y}],
+ ['s1','r','s2','l'],
+ ['s1','b','n1','t','c'],
+ ['n1','r','n2','l'],
+ ['n2','b','g1','t','c','events'],
+ ['g1','r','g2','l'],['g2','r','g3','l'],
+ ['g3','b','r2','t','c','idea'],
+ ['r1','r','r2','l'],['r2','r','r3','l'],
+ ['r3','b','b1','t','c','buy order'],
+ ['b1','r','b2','l'],
+ ['b2','r','r1','b','x','closed trade updates scores',1,[1080,R.b.y+12],()=>{const b=pos.b2,r=pos.r1;return 'M'+(b.x+b.w)+' '+(b.y+b.h/2)+' H1650 V'+(R.b.y+6)+' H'+(r.x+r.w/2)+' V'+(r.y+r.h)}],
+ ['b2','b','d1','t','c'],
+ ['d1','r','d2','l']
+];
+for(const [a,as,b,bs,rt,lab,loop,lp,fn] of A){
+ let [x1,y1]=P(a,as),[x2,y2]=P(b,bs);let d;
+ if(rt==='u')x1+=50;
+ if(rt==='rowgap')x2-=40;
+ if(rt==='c')d='M'+x1+' '+y1+' C'+x1+' '+(y1+40)+','+x2+' '+(y2-40)+','+x2+' '+y2;
+ else if(rt==='c2')d='M'+x1+' '+y1+' C'+x1+' '+(y1+40)+','+x2+' '+(y2-50)+','+x2+' '+y2;
+ else if(rt==='c3')d='M'+x1+' '+y1+' C'+x1+' '+(y1-50)+','+(x2+60)+' '+y2+','+x2+' '+y2;
+ else if(rt==='c4')d='M'+x1+' '+y1+' C'+(x1+50)+' '+y1+','+(x2-50)+' '+y2+','+x2+' '+y2;
+ else if(fn)d=fn();
+ else if(rt==='gapK')d='M'+x1+' '+y1+' V'+(y1+10)+' H720 V'+(y2-12)+' H'+x2+' V'+y2;
+ else if(rt==='rowgap')d='M'+x1+' '+y1+' V694 H'+x2+' V'+y2;
+ else if(rt==='u')d='M'+x1+' '+y1+' V'+(y2)+' H'+x2;
+ else if(rt==='down')d='M'+x1+' '+y1+' V'+(y2-22)+' H'+x2+' V'+y2;
+ else if(rt==='fb')d='M'+x1+' '+y1+' H'+(x1-40)+' V'+(y1+46)+' H'+(x2+28)+' V'+(y2+12)+' H'+x2;
+ else if(rt==='v')d='M'+x1+' '+y1+' C'+x1+' '+(y1+(y2-y1)*0.4)+','+x2+' '+(y1+(y2-y1)*0.6)+','+x2+' '+y2;
+ else d='M'+x1+' '+y1+' L'+x2+' '+y2;
+ out+='<path d="'+d+'" fill="none" stroke="'+(loop?'#db2777':'#334155')+'" stroke-width="2.2" stroke-dasharray="7 6" marker-end="url(#'+(loop?'ap':'ah')+')"/>';
+ if(lab){const [lx,ly]=lp||[(x1+x2)/2,(y1+y2)/2-8];out+='<text x="'+lx+'" y="'+ly+'" text-anchor="middle" font-size="13" font-weight="600" fill="'+(loop?'#db2777':'#334155')+'" paint-order="stroke" stroke="#f8fafc" stroke-width="5">'+esc(lab)+'</text>';}
+}
+out+='<text x="850" y="1080" text-anchor="middle" font-size="15" font-weight="600" fill="#334155">Gemini only proposes. Code checks every idea, and only code places orders. The operator sets the system up once and can pause new buys at any time.</text>';
+svg.innerHTML=out;
+const CN={T:'Trigger',I:'Input',X:'Context',P:'Processing',A:'AI',O:'Output'};
+document.getElementById('rows').innerHTML=B.map(([id,row,col,slot,title,sub])=>'<tr><td>'+esc(R[row].name+' '+R[row].role)+'</td><td><span class="tag" style="background:'+ST[col][0]+';border:1px solid '+ST[col][1]+'">'+CN[col]+'</span></td><td>'+esc(title)+'</td><td>'+esc(sub.join(' '))+'</td></tr>').join('');
+}
+</script>
+</body>
+</html>

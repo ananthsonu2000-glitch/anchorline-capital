@@ -1,0 +1,21 @@
+{
+  "_comment": "PLACEHOLDERS ONLY. Never put real values in this file or in Git. Enter real values in Apps Script: Project Settings > Script Properties. Values starting with REPLACE_ are treated as missing by the code.",
+
+  "APP_ENV": "paper",
+  "MAIL_MODE": "test",
+  "TEST_MAIL_TO": "REPLACE_WITH_YOUR_OWN_TEST_INBOX",
+  "SEC_USER_AGENT": "Anchorline Capital pilot REPLACE_WITH_CONTACT_EMAIL",
+
+  "DATABASE_URL": "REPLACE_WITH_NEON_POOLED_OR_DIRECT_CONNECTION_STRING",
+  "ALPACA_API_KEY_ID": "REPLACE_WITH_ALPACA_PAPER_KEY_ID",
+  "ALPACA_API_SECRET_KEY": "REPLACE_WITH_ALPACA_PAPER_SECRET_KEY",
+  "GEMINI_API_KEY": "REPLACE_WITH_GEMINI_API_KEY",
+
+  "DASHBOARD_LINK_SECRET": "REPLACE_WITH_A_LONG_RANDOM_STRING_FOR_SIGNED_LINKS",
+  "DASHBOARD_USERS": "karthik@example.com:investment_head, owner@example.com:owner, family1@example.com:family:FAMILY-01",
+  "FAMILY_ALLOCATIONS": "",
+  "REPRESENTATIVE_FAMILY_ID": "FAMILY-01",
+  "LINK_DAYS": "7",
+  "GEMINI_MODEL": "",
+  "GEMINI_MODELS": "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-flash-latest,gemini-flash-lite-latest,gemini-2.5-flash-lite"
+}

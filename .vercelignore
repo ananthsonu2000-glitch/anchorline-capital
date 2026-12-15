@@ -1,0 +1,14 @@
+local/.data
+dist
+test
+.claude
+.taste-skill
+.taste-skill-src
+config
+docs
+migrations
+tools
+src
+fixtures
+local
+*.md

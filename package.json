@@ -1,0 +1,25 @@
+{
+  "name": "anchorline-capital",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Anchorline Capital: autonomous, news-driven US stock paper-trading pilot (Apps Script + Neon + Gemini + Alpaca Paper).",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "demo": "node local/demo.js",
+    "preview": "node local/server.js",
+    "build:gas": "node tools/build-gas.js",
+    "check:secrets": "node tools/check-secrets.js",
+    "preview:web": "node local/web-server.js",
+    "build:web-demo": "node tools/build-web-demo.js"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2"
+  }
+}
