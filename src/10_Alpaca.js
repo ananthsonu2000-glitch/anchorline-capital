@@ -113,6 +113,27 @@ var MarketData = (function () {
     } catch (e) { return null; }
   }
 
+  /**
+   * Today's move of a market fund versus the previous session's close:
+   * { pct, price, prev_close, at } or null when either price is unavailable.
+   * Cached for the run, so every idea in one cycle sees the same market reading.
+   */
+  var moveCache = {};
+  function dayMove(symbol) {
+    var key = symbol + '|' + Util.iso(Util.now()).slice(0, 16);
+    if (key in moveCache) return moveCache[key];
+    var out = null;
+    try {
+      var now = Util.now(), today = Ny.parts(now).date;
+      var res = Alpaca.bars(symbol, '1Day', new Date(now.getTime() - 10 * 86400000).toISOString(), now.toISOString(), 20);
+      var prev = ((res && res.bars) || []).filter(function (b) { return Ny.parts(new Date(b.t)).date < today; }).pop();
+      var cur = priceAt(symbol, Util.iso(now), 30);
+      if (prev && cur && Number(prev.c) > 0) out = { pct: cur.price / Number(prev.c) - 1, price: cur.price, prev_close: Number(prev.c), at: cur.t };
+    } catch (e) { out = null; }
+    moveCache[key] = out;
+    return out;
+  }
+
   /** 20-day average dollar volume (null if unavailable). */
   function avgDollarVolume(symbol) {
     try {
@@ -145,5 +166,5 @@ var MarketData = (function () {
     } catch (e) { return null; }
   }
 
-  return { quote: quote, priceAt: priceAt, avgDollarVolume: avgDollarVolume, recentTrading: recentTrading };
+  return { quote: quote, priceAt: priceAt, dayMove: dayMove, avgDollarVolume: avgDollarVolume, recentTrading: recentTrading };
 })();

@@ -173,15 +173,19 @@ table.grid { width: 100%; border-collapse: collapse; font-size: 14px; }
 .nst.muted { color: var(--muted); }
 .nst.warn { color: var(--amber); }
 
-.indices { display: grid; grid-template-columns: 1fr; gap: 16px; max-width: 1180px; }
-.ix { background: var(--surface); border-radius: var(--radius); padding: 18px 20px 12px; min-width: 0; }
-.ix-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.ix-head h2 { font-size: 17px; }
-.ix-head p { margin: 2px 0 0; }
-.ix-num { text-align: right; }
-.ix-num p { margin: 0; font-size: 14px; white-space: nowrap; }
-.ix-num .ix-price { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
-.ix-chart { height: 200px; }
+.mkts { margin: 28px 0 0; max-width: 1180px; }
+.mkts-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.mkts-head h2 { font-size: 17px; margin: 0; }
+.mkts-head p { margin: 0; }
+.indices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ix { background: var(--surface); border-radius: var(--radius); padding: 12px 14px 8px; min-width: 0; }
+.ix-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ix-head h3 { font-size: 14px; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ix-chg { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ix-sub { margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
+.chart.ix-chart { height: 64px; margin-top: 4px; }
+.mkts .hint { margin-top: 8px; }
+@media (max-width: 640px) { .indices { gap: 8px; } .ix { padding: 10px 10px 6px; } .ix-head { flex-direction: column; gap: 0; } .ix-head h3 { font-size: 13px; } .chart.ix-chart { height: 48px; } }
 .rules-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .panel { background: var(--surface); border-radius: var(--radius); padding: 20px 22px; }
 .panel h2 { margin-bottom: 12px; }

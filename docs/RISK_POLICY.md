@@ -76,6 +76,27 @@ positions and moves any changed verdict in the scores, once, with an audit recor
 (Run on 16 Dec 2026: both closed positions kept their verdicts. CRM's benchmark XLK really did close at
 $153.23 at both fills, so its 0.00% was measured, not missing.)
 
+## Market direction (S&P 500)
+
+Company news rarely beats a falling market, so new buys also look at the broad market. Once per
+scheduler run while the market is open, the system reads the S&P 500's move today through the fund
+that tracks it (`market_proxy`, default SPY): the latest one-minute price (no older than 30 minutes)
+against the previous session's daily close.
+
+| S&P 500 today | New buys |
+|---|---|
+| Above −1% (`market_halfsize_drop_pct` = 0.01) | Normal size |
+| −1% to −2% | Half size; the decision's checks record the move and the halving |
+| At or below −2% (`market_pause_drop_pct` = 0.02) | Paused. Each idea is saved with the reason and re-checked every run; buying resumes on its own when the index recovers above −2% |
+
+- **Only new buys.** Holdings, stops, exits and reconciliation are not affected at any level.
+- **Never loosens anything.** The check can only shrink or stop a buy; it never enlarges one.
+- **Missing data never blocks.** If the SPY price or prior close is unavailable, the check is recorded as
+  "unavailable" and the buy proceeds under every other rule.
+- **Visible.** A half-size or paused state appears under "Needs your attention" on the dashboard and in
+  the morning email, and in the dashboard's status line.
+- **Adjustable by Karthik's email**, within bounds: half-size level 0.3%–5%, pause level 0.5%–8%.
+
 ## Exits (recorded before entry)
 
 | Trigger | Default |

@@ -56,11 +56,11 @@ test('a scheduler that stops running is surfaced as a plain issue', async () => 
   } finally { e.close(); }
 });
 
-test('news page lists all four sources with counts and every story links to its original', async () => {
+test('news page lists all nine sources with counts and every story links to its original', async () => {
   const e = runDemo();
   try {
     const d = await core.dashboard(localSql(e.pg), { now: e.clock.iso() });
-    assert.deepEqual(d.news.sources.map((s) => s.key), ['alpaca_news', 'sec_edgar', 'federal_reserve', 'bls']);
+    assert.deepEqual(d.news.sources.map((s) => s.key), ['alpaca_news', 'sec_edgar', 'federal_reserve', 'bls', 'business_wire', 'pr_newswire', 'eia', 'bea', 'census']);
     const total = e.q('SELECT count(*)::int AS n FROM events')[0].n;
     assert.equal(d.news.sources.reduce((s, x) => s + x.total, 0), total);
     assert.equal(d.news.items.length, e.q('SELECT count(*)::int AS n FROM event_clusters')[0].n);

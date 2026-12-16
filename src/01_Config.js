@@ -45,7 +45,10 @@ var Config = (function () {
     max_quote_age_sec: 120,
     max_spread_bps: 25,
     max_chase_fraction: 0.5,            // wait if ≥50% of expected move already happened
-    price_baseline_size_factor: 0.5,    // first-time announcement with no stated prior state: the pre-news price is the baseline, at this fraction of normal size (0 turns it off)
+    price_baseline_size_factor: 0.5,
+    market_proxy: 'SPY',                // the S&P 500, through the fund that tracks it
+    market_halfsize_drop_pct: 0.01,     // S&P 500 down this much on the day: new buys at half size
+    market_pause_drop_pct: 0.02,        // down this much: no new buys (re-checked every run; exits unaffected)    // first-time announcement with no stated prior state: the pre-news price is the baseline, at this fraction of normal size (0 turns it off)
     min_model_confidence: 0.55,         // a filter only; never sufficient on its own
     entry_limit_offset_bps: 10,
     entry_order_ttl_min: 15,
@@ -81,6 +84,8 @@ var Config = (function () {
     default_target_pct: { min: 0.01, max: 0.15, kind: 'pct' },
     max_spread_bps: { min: 5, max: 100, kind: 'number' },
     price_baseline_size_factor: { min: 0, max: 0.5, kind: 'number' },
+    market_halfsize_drop_pct: { min: 0.003, max: 0.05, kind: 'pct' },
+    market_pause_drop_pct: { min: 0.005, max: 0.08, kind: 'pct' },
     max_open_positions: { min: 1, max: 15, kind: 'int' },
     report_lead_minutes: { min: 15, max: 120, kind: 'int' },
     min_model_confidence: { min: 0.5, max: 0.95, kind: 'number' }
@@ -136,7 +141,20 @@ var Config = (function () {
     inflation: ['ConsumerStaples', 'ConsumerDiscretionary', 'Financials', 'Utilities', 'Energy'],
     energy: ['Energy', 'Industrials', 'Utilities'],
     industry: ['Industrials', 'Technology', 'HealthCare', 'Energy'],
-    trade_policy: ['Industrials', 'Technology', 'ConsumerDiscretionary']
+    trade_policy: ['Industrials', 'Technology', 'ConsumerDiscretionary'],
+    growth: ['Industrials', 'Financials', 'ConsumerDiscretionary', 'Technology'],
+    consumer_demand: ['ConsumerDiscretionary', 'ConsumerStaples']
+  };
+
+  /**
+   * Names a watchlist company uses as the issuer of its own press release, besides its
+   * watchlist name. Used to tell a company's own release from one that merely mentions it.
+   */
+  var ISSUER_ALIASES = {
+    AMD: ['AMD'], GOOGL: ['Google'], HD: ['The Home Depot'], COST: ['Costco Wholesale'],
+    PG: ['P&G', 'Procter and Gamble'], KO: ['The Coca-Cola Company'], JPM: ['JPMorgan', 'J.P. Morgan', 'JPMorganChase'],
+    GS: ['The Goldman Sachs Group'], XOM: ['ExxonMobil', 'Exxon'], UNH: ['UnitedHealth Group'], LLY: ['Eli Lilly and Company'],
+    JNJ: ['J&J', 'Johnson and Johnson'], UPS: ['UPS'], GE: ['GE Aerospace'], MCD: ['McDonalds']
   };
 
   function props() { return PropertiesService.getScriptProperties(); }
@@ -198,7 +216,7 @@ var Config = (function () {
     DEFAULT_POLICY: DEFAULT_POLICY,
     EMAIL_MUTABLE: EMAIL_MUTABLE,
     WATCHLIST: WATCHLIST,
-    MACRO_EXPOSURE: MACRO_EXPOSURE,
+    MACRO_EXPOSURE: MACRO_EXPOSURE, ISSUER_ALIASES: ISSUER_ALIASES,
     secret: secret, hasSecret: hasSecret, setting: setting, appEnv: appEnv, mailMode: mailMode,
     secUserAgent: secUserAgent, policy: policy, resetCache: resetCache, watchlistMap: watchlistMap
   };

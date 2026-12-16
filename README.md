@@ -90,7 +90,8 @@ Apps Script (every 5 min, runCycle)
   2 inbox        Karthik's authenticated instructions → versioned policy
   3 daily loss   breach pauses NEW entries only
   4 exits        stop / target / 3-session time / final day / 10% cap trim; runs even if Gemini is down
-  5 news         SEC EDGAR 8-K + EX-99, Fed RSS, BLS RSS, Alpaca news → events (cursored, de-duplicated, clustered)
+  5 news         SEC EDGAR 8-K + EX-99, Fed RSS, BLS RSS, Alpaca news, Business Wire + PR Newswire
+                 (watchlist companies' own releases only), EIA, BEA, Census → events (cursored, de-duplicated, clustered)
   6 interpret    Gemini → structured hypothesis → code validation (verbatim quotes, real event ids, exposure map)
   7 entries      "why now?" checks → risk sizing → durable intent in Neon → Alpaca order
   8 report       pre-open email once per trading day
@@ -206,7 +207,7 @@ ours. Then `npx @google/clasp@2.4.2 deploy` creates the web-app deployment.
 
 **Pages.** A left sidebar links to Overview, Markets (S&P 500, Dow, Nasdaq Composite through SPY, DIA and ONEQ; Alpaca IEX data), Holdings, Trades, Decisions, News sources, and Rules and health. Each has its own link, e.g. `/#/markets`.
 
-**SEC/BLS relay (`/api/relay`).** SEC EDGAR and BLS answer Google's servers with HTTP 403, so in paper mode Apps Script fetches them through this Vercel function. It only fetches https URLs on `www.sec.gov`, `data.sec.gov` and `www.bls.gov`, forwards the `SEC_USER_AGENT` contact, and only accepts requests signed with HMAC-SHA256 over `url|timestamp` (5-minute window). The key is `sha256("anchorline-relay-v1|" + DATABASE_URL)`, which both servers already hold, so there is no extra secret. To fetch directly again, set Script Property `RELAY_URL` to `off`; to use another deployment, set it to that `/api/relay` URL.
+**SEC/BLS relay (`/api/relay`).** SEC EDGAR and BLS answer Google's servers with HTTP 403, so in paper mode Apps Script fetches them through this Vercel function. It only fetches https URLs on `www.sec.gov`, `data.sec.gov` and `www.bls.gov` (always), and on the Business Wire, PR Newswire, EIA, BEA and Census feed hosts (only if those refuse a direct request), forwards the `SEC_USER_AGENT` contact, and only accepts requests signed with HMAC-SHA256 over `url|timestamp` (5-minute window). The key is `sha256("anchorline-relay-v1|" + DATABASE_URL)`, which both servers already hold, so there is no extra secret. To fetch directly again, set Script Property `RELAY_URL` to `off`; to use another deployment, set it to that `/api/relay` URL.
 
 
 The public site (`public/`, `api/`, `web/`) is a read-only dashboard. Apps Script

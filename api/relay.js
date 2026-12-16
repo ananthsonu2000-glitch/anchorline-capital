@@ -6,7 +6,8 @@
  * instead; Vercel's servers are not refused.
  *
  * Locked down so it cannot be used as an open proxy:
- *   - GET only, and only https URLs on www.sec.gov, data.sec.gov, www.bls.gov;
+ *   - GET only, and only https URLs on www.sec.gov, data.sec.gov, www.bls.gov and the
+ *     press-wire/agency feed hosts (Business Wire, PR Newswire, EIA, BEA, Census);
  *   - every request is signed: HMAC-SHA256 of "<url>|<unix seconds>" with a key
  *     both sides derive from DATABASE_URL (sha256 of a fixed prefix + it), so
  *     no new secret is needed and the connection string never leaves either server;
@@ -17,7 +18,7 @@
  */
 const crypto = require('crypto');
 
-const HOSTS = new Set(['www.sec.gov', 'data.sec.gov', 'www.bls.gov']);
+const HOSTS = new Set(['www.sec.gov', 'data.sec.gov', 'www.bls.gov', 'feed.businesswire.com', 'www.businesswire.com', 'www.prnewswire.com', 'www.eia.gov', 'apps.bea.gov', 'www.census.gov']);
 const MAX_BYTES = 6 * 1024 * 1024;
 const MAX_SKEW_SEC = 300;
 

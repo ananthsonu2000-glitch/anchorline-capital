@@ -32,6 +32,10 @@ var Views = (function () {
     if (op && op.paused) items.push({ level: 'amber', title: 'New entries paused by operator', detail: (op.by || 'operator') + ' at ' + Ny.format(op.at) + (op.reason ? ' — ' + op.reason : '') + '. Reconciliation and exits keep running.' });
     var dl = State.get('daily_loss_pause', null);
     if (dl && dl.date === Ny.parts(now).date) items.push({ level: 'amber', title: 'Daily loss limit reached', detail: dl.reason + ' ' + dl.resume });
+    var mg = State.get('market_gate', null);
+    if (mg && mg.date === Ny.parts(now).date && (now - new Date(mg.at)) / 60000 <= 20 && (mg.level === 'paused' || mg.level === 'half'))
+      items.push({ level: 'amber', title: mg.level === 'paused' ? 'New buys paused: S&P 500 down ' + Util.pct(-mg.pct, 2) + ' today' : 'New buys at half size: S&P 500 down ' + Util.pct(-mg.pct, 2) + ' today',
+        detail: (mg.level === 'paused' ? 'Buying resumes when the index recovers above the pause level.' : 'Each new buy is halved while the index stays down.') + ' Holdings, stops and exits are managed as normal.' });
     var act = activation();
     if (!act.activated) items.push({ level: 'amber', title: 'Autonomous trading not activated', detail: 'Setup is non-trading by default. Run the read-only checks, then activatePaperTrading().' });
     Db.query('SELECT service, status, last_error, last_success_at FROM service_health WHERE status IN (\'unavailable\', \'degraded\', \'not_configured\') ORDER BY service').forEach(function (h) {

@@ -1,5 +1,6 @@
 /**
- * Evidence collection: SEC EDGAR, Federal Reserve, BLS, Alpaca news.
+ * Evidence collection: SEC EDGAR, Federal Reserve, BLS, Alpaca news, Business Wire and PR Newswire
+ * (watchlist companies' own releases only), EIA, BEA and Census releases.
  * Each source keeps a cursor so a missed cycle catches up without duplicating
  * events; (source, source_item_id) is unique in Neon. A failing source is
  * marked unavailable while the healthy ones continue.
@@ -28,6 +29,7 @@ var Sources = (function () {
     if (ua) headers['User-Agent'] = ua;
     var resp = Relay.fetch(url, headers);
     var code = resp.getResponseCode();
+    if ((code === 403 || code === 429) && Relay.canFallback(url)) { resp = Relay.fetch(url, headers, true); code = resp.getResponseCode(); }
     Health.usage(service, { error: code !== 200 });
     if (code !== 200) { var e = new Error(service + ' HTTP ' + code + (Relay.applies(url) ? ' via relay' : '') + ' for ' + url.split('?')[0]); e.status = code; throw e; }
     return resp.getContentText();
@@ -137,7 +139,7 @@ var Sources = (function () {
 
   function collectRss(source, url, publisher, classify, fetchBody) {
     var cur = cursor(source) || { last_pub: new Date(Util.now().getTime() - 24 * 3600 * 1000).toISOString() };
-    var items = parseRss(fetchText(url, source, 'application/rss+xml, application/xml'));
+    var items = parseRss(fetchText(url, source, 'application/rss+xml, application/xml, text/xml, */*;q=0.1'));
     var lastPub = new Date(cur.last_pub), newest = lastPub, out = [], fetched = 0;
     items.forEach(function (it) {
       var pub = new Date(it.pubDate);
@@ -155,10 +157,100 @@ var Sources = (function () {
     return out;
   }
 
+  // ---------- Press-release wires and statistical agencies ----------
+  var WIRE_FEEDS = {
+    business_wire: { url: 'https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFtRXw==', publisher: 'Business Wire', marker: /\(BUSINESS WIRE\)\s*-+\s*/i },
+    pr_newswire: { url: 'https://www.prnewswire.com/rss/news-releases-list.rss', publisher: 'PR Newswire', marker: /\/PRNewswire\/\s*-+\s*/i }
+  };
+
+  function normName(s) { return String(s || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9&]+/g, ' ').trim(); }
+
+  /**
+   * The watchlist company that ISSUED a release, or null. A release counts for a company only
+   * when its own name opens the text after the dateline ("NEW YORK--(BUSINESS WIRE)--Pfizer
+   * Inc. today…") or its own ticker is quoted there ("(NYSE: PFE)"). A release by a supplier
+   * or partner that only mentions the company (an SLB contract "from ExxonMobil") does not.
+   */
+  function issuerOf(text, marker, watch) {
+    var m = marker.exec(text);
+    var lead = m ? text.slice(m.index + m[0].length, m.index + m[0].length + 220) : text.slice(0, 220);
+    var leadN = normName(lead);
+    var found = null;
+    Object.keys(watch).forEach(function (sym) {
+      if (found) return;
+      var names = [watch[sym].name].concat(Config.ISSUER_ALIASES[sym] || []);
+      var byName = names.some(function (n) { var nn = normName(n); return nn && (leadN === nn || leadN.indexOf(nn + ' ') === 0); });
+      var firstClause = lead.split(/\btoday\b|\bannounced\b|,\s+(?:a|an|the)\s/i)[0];
+      var byTicker = new RegExp('\\((?:NYSE|NASDAQ|Nasdaq|NYSE American|Cboe)[^)]{0,12}:\\s*' + sym.replace('.', '\\.') + '\\)').test(firstClause);
+      if (byName || byTicker) found = sym;
+    });
+    return found;
+  }
+
+  function collectWire(source, watch) {
+    var f = WIRE_FEEDS[source];
+    var cur = cursor(source) || { last_pub: new Date(Util.now().getTime() - 24 * 3600 * 1000).toISOString(), seen: [] };
+    var items = parseRss(fetchText(f.url, source, 'application/rss+xml, application/xml, text/xml, */*;q=0.1'));
+    var lastPub = new Date(cur.last_pub), newest = lastPub, seen = cur.seen || [], out = [], fetched = 0;
+    items.forEach(function (it) {
+      var pub = new Date(it.pubDate), id = it.guid || it.link;
+      if (isNaN(pub.getTime()) || pub < lastPub || seen.indexOf(id) >= 0) return;
+      if (pub > newest) newest = pub;
+      seen.push(id);
+      var sym = issuerOf(it.description || it.title, f.marker, watch);
+      if (!sym) return; // not issued by a watchlist company
+      var body = it.description;
+      if (fetched < 3 && it.link) {
+        try {
+          var full = Util.stripHtml(fetchText(it.link.replace(/^http:/, 'https:'), source, 'text/html'));
+          if (full && full.length > body.length) { var i = full.search(f.marker); body = i >= 0 ? full.slice(Math.max(0, i - 120)) : full; }
+          fetched++;
+        } catch (e) { /* keep the feed summary */ }
+      }
+      out.push({ source: source, source_item_id: id, url: it.link.replace(/^http:/, 'https:'), publisher: f.publisher + ' (' + watch[sym].name + ' release)',
+        title: it.title, published_at: pub.toISOString(), excerpt: Util.truncate(body, 8000), symbols: [sym], event_type: classifyNews(it.title), is_official: true });
+    });
+    stageCursor(source, { last_pub: newest.toISOString(), seen: seen.slice(-400) });
+    return out;
+  }
+
+  function classifyEia(title) {
+    return /outlook|forecast|price|production|inventor|stocks|supply|demand|storage|gasoline|crude|natural gas|oil/i.test(title) ? 'energy' : 'energy_other';
+  }
+  function classifyBea(title) {
+    if (/personal income and outlays|PCE price|price index/i.test(title)) return 'inflation';
+    if (/gross domestic product|\bGDP\b|corporate profits/i.test(title) && !/by state|by county|metropolitan/i.test(title)) return 'growth';
+    if (/international trade|trade in goods/i.test(title)) return 'trade_policy';
+    return 'bea_other';
+  }
+  function classifyCensus(title) {
+    if (/retail|food services/i.test(title)) return 'consumer_demand';
+    if (/durable goods|manufactur|factory|construction|housing|new residential|wholesale|business inventories/i.test(title)) return 'industry';
+    if (/international trade/i.test(title)) return 'trade_policy';
+    return 'census_other';
+  }
+
+  /** Agency feeds: one event per release; Census reuses a guid per series, so the id adds the date. */
+  function collectAgency(source, url, publisher, classify, base) {
+    var cur = cursor(source) || { last_pub: new Date(Util.now().getTime() - 24 * 3600 * 1000).toISOString() };
+    var items = parseRss(fetchText(url, source, 'application/rss+xml, application/xml, text/xml, */*;q=0.1'));
+    var lastPub = new Date(cur.last_pub), newest = lastPub, out = [];
+    items.forEach(function (it) {
+      var pub = new Date(it.pubDate);
+      if (isNaN(pub.getTime()) || pub <= lastPub) return;
+      var link = /^https?:/.test(it.link) ? it.link : (base + it.link);
+      out.push({ source: source, source_item_id: (it.guid || link) + '|' + pub.toISOString(), url: link, publisher: publisher, title: it.title,
+        published_at: pub.toISOString(), excerpt: Util.truncate(it.description, 6000), symbols: [], event_type: classify(it.title), is_official: true });
+      if (pub > newest) newest = pub;
+    });
+    stageCursor(source, { last_pub: newest.toISOString() });
+    return out;
+  }
+
   // ---------- Alpaca news ----------
   function classifyNews(headline) {
-    if (/earnings|results|quarter|revenue|sales|EPS|profit/i.test(headline)) return 'earnings';
     if (/guidance|outlook|forecast/i.test(headline)) return 'guidance';
+    if (/earnings|results|quarter|revenue|sales|EPS|profit/i.test(headline)) return 'earnings';
     if (/acquire|acquisition|merger|deal/i.test(headline)) return 'acquisition';
     if (/FDA|approval|trial/i.test(headline)) return 'regulatory';
     if (/lawsuit|court|ruling|verdict|dismiss|settle/i.test(headline)) return 'legal';
@@ -188,7 +280,12 @@ var Sources = (function () {
     { name: 'sec_edgar', run: function (w) { return collectSec(w); } },
     { name: 'federal_reserve', run: function () { return collectRss('federal_reserve', 'https://www.federalreserve.gov/feeds/press_all.xml', 'Federal Reserve Board', classifyFed, true); } },
     { name: 'bls', run: function () { return collectRss('bls', 'https://www.bls.gov/feed/bls_latest.rss', 'U.S. Bureau of Labor Statistics', classifyBls, false); } },
-    { name: 'alpaca_news', run: function (w) { return collectAlpacaNews(w); } }
+    { name: 'alpaca_news', run: function (w) { return collectAlpacaNews(w); } },
+    { name: 'business_wire', run: function (w) { return collectWire('business_wire', w); } },
+    { name: 'pr_newswire', run: function (w) { return collectWire('pr_newswire', w); } },
+    { name: 'eia', run: function () { return collectAgency('eia', 'https://www.eia.gov/rss/press_rss.xml', 'U.S. Energy Information Administration', classifyEia, 'https://www.eia.gov'); } },
+    { name: 'bea', run: function () { return collectAgency('bea', 'https://apps.bea.gov/rss/rss.xml', 'U.S. Bureau of Economic Analysis', classifyBea, 'https://www.bea.gov'); } },
+    { name: 'census', run: function () { return collectAgency('census', 'https://www.census.gov/economic-indicators/indicator.xml', 'U.S. Census Bureau', classifyCensus, 'https://www.census.gov'); } }
   ];
 
   /** Collect from every source; one failure never stops the others. */
@@ -263,7 +360,7 @@ var Sources = (function () {
     return out;
   }
 
-  return { reviewMissed: reviewMissed, collectAll: collectAll, _parseRss: parseRss, _classifyFed: classifyFed, _classifyBls: classifyBls, _edgarAcceptance: edgarAcceptance };
+  return { reviewMissed: reviewMissed, collectAll: collectAll, _issuerOf: issuerOf, _classifyBea: classifyBea, _classifyCensus: classifyCensus, _parseRss: parseRss, _classifyFed: classifyFed, _classifyBls: classifyBls, _edgarAcceptance: edgarAcceptance };
 })();
 
 /** Event storage and syndication grouping. */
@@ -303,6 +400,11 @@ var Events = (function () {
       if (clusterIsFiling && !itemIsFiling && MENTION_WORDS[c.event_type] && MENTION_WORDS[c.event_type].test(item.title) && gapH >= 0) score = Math.max(score, 0.6);
       // A filing that arrives after news coverage of it joins that event rather than creating a twin.
       if (itemIsFiling && !clusterIsFiling && MENTION_WORDS[item.event_type] && MENTION_WORDS[item.event_type].test(c.title) && Math.abs(gapH) <= 12) score = Math.max(score, 0.6);
+      // A press release and a news rewrite of it (or the reverse) for the same company, within
+      // 12 hours, share fewer exact words; a lower bar keeps the rewrite from counting as
+      // independent evidence.
+      var wire = /^(business_wire|pr_newswire):/;
+      if (item.symbols.length && (wire.test(item.source + ':') !== wire.test(c.cluster_key)) && Math.abs(gapH) <= 12 && score >= 0.3) score = Math.max(score, 0.5);
       if (score > bestScore) { bestScore = score; best = c; }
     });
     return bestScore >= 0.5 ? best.cluster_key : null;

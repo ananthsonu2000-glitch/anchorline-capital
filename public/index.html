@@ -22,7 +22,6 @@
     </div>
     <ul class="nav" id="navList">
       <li><a href="#/overview" data-page="overview">Overview</a></li>
-      <li><a href="#/markets" data-page="markets">Markets</a></li>
       <li><a href="#/holdings" data-page="holdings">Holdings <span class="count" id="cHoldings"></span></a></li>
       <li><a href="#/trades" data-page="trades">Trades <span class="count" id="cTrades"></span></a></li>
       <li><a href="#/decisions" data-page="decisions">Decisions <span class="count" id="cDecisions"></span></a></li>
@@ -74,24 +73,15 @@
         <ul class="attn-list" id="attnList"></ul>
         <p class="attn-status" id="attnStatus"></p>
       </div>
+      <div class="mkts" role="region" aria-labelledby="mktH">
+        <div class="mkts-head"><h2 id="mktH">Markets today</h2><p class="muted small" id="mStatus">Loading market data</p></div>
+        <div class="indices" id="indices"></div>
+        <p class="hint muted small" id="mNote"></p>
+      </div>
       <div class="latest">
         <div class="latest-head"><h2>Latest from the system</h2><a href="#/decisions">All decisions</a></div>
         <p id="latestLine" class="latest-line"></p>
       </div>
-    </section>
-
-    <!-- Markets -->
-    <section class="page" data-page="markets" aria-labelledby="pMarkets" hidden>
-      <div class="page-head">
-        <h1 id="pMarkets" class="page-title">Markets</h1>
-        <div class="seg" role="group" aria-label="Market chart range">
-          <button type="button" data-mrange="1d" aria-pressed="true">Day</button>
-          <button type="button" data-mrange="1m" aria-pressed="false">Month</button>
-        </div>
-      </div>
-      <p class="lede" id="mStatus">Loading market data</p>
-      <div class="indices" id="indices"></div>
-      <p class="hint muted" id="mNote"></p>
     </section>
 
     <!-- Holdings -->

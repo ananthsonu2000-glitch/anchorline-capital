@@ -271,6 +271,11 @@ class FakeWorld {
       const items = (this.s.fed || []).filter((x) => Date.parse(x.pubUtc) <= t).map((x) => '<item><title>' + x.title + '</title><link>' + x.link + '</link><guid>' + x.link + '</guid><pubDate>' + new Date(x.pubUtc).toUTCString() + '</pubDate><description>' + x.description + '</description></item>');
       return text(200, '<?xml version="1.0"?><rss><channel>' + items.join('') + '</channel></rss>');
     }
+    const FEEDS = { 'feed.businesswire.com': 'business_wire', 'www.prnewswire.com': 'pr_newswire', 'www.eia.gov': 'eia', 'apps.bea.gov': 'bea', 'www.census.gov': 'census' };
+    if (FEEDS[u.host] && /rss|xml/.test(u.pathname + u.search)) {
+      const items = ((this.s.feeds || {})[FEEDS[u.host]] || []).filter((x) => Date.parse(x.pubUtc) <= t).map((x) => '<item><title>' + x.title + '</title><link>' + x.link + '</link><guid>' + (x.guid || x.link) + '</guid><pubDate>' + new Date(x.pubUtc).toUTCString() + '</pubDate><description><![CDATA[' + x.description + ']]></description></item>');
+      return text(200, '<?xml version="1.0"?><rss><channel>' + items.join('') + '</channel></rss>');
+    }
     if (u.host === 'www.bls.gov') return this.s.blsOk ? text(200, '<rss><channel></channel></rss>') : text(403, 'Access Denied (fixture: BLS blocks this client)');
     const page = (this.s.pages || {})[u.href];
     if (page) return text(200, page);

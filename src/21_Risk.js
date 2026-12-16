@@ -101,7 +101,18 @@ var Gate = (function () {
     }
     var openCount = Db.one('SELECT count(*)::int AS n FROM positions WHERE status IN (\'pending_entry\', \'open\', \'closing\')').n;
     if (openCount >= p.max_open_positions) timing.push('Maximum open positions (' + p.max_open_positions + ') reached');
-    return { ok: blocks.length === 0 && timing.length === 0, blocks: blocks, timing: timing, env: env, market: ms };
+    // Broad market direction, read once per run while the market is open. A red day shrinks or
+    // pauses NEW buys only; exits, stops and holdings are not affected. Missing data never blocks.
+    var mkt = null, marketLevel = 'unknown';
+    if (ms.open) {
+      mkt = MarketData.dayMove(p.market_proxy);
+      if (mkt) {
+        marketLevel = mkt.pct <= -p.market_pause_drop_pct ? 'paused' : (mkt.pct <= -p.market_halfsize_drop_pct ? 'half' : 'normal');
+        if (marketLevel === 'paused') blocks.push('The S&P 500 is down ' + Util.pct(-mkt.pct, 2) + ' today (pause at −' + Util.pct(p.market_pause_drop_pct, 1) + '); new buys resume when it recovers');
+      }
+      State.set('market_gate', { level: marketLevel, pct: mkt ? mkt.pct : null, price: mkt ? mkt.price : null, prev_close: mkt ? mkt.prev_close : null, at: Util.iso(now), date: nyDate }, 'system');
+    }
+    return { ok: blocks.length === 0 && timing.length === 0, blocks: blocks, timing: timing, env: env, market: ms, marketMove: mkt, marketLevel: marketLevel };
   }
 
   return { entries: entries, evaluateDailyLoss: evaluateDailyLoss };

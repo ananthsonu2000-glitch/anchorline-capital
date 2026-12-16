@@ -100,6 +100,16 @@ var Decision = (function () {
     }
     check(checks, 'entry_gate', true, 'Activated, not paused, broker state verified, market open');
 
+    // 5b. Broad market direction (read by the gate; a pause already stopped us above).
+    var mkt = gate.marketMove;
+    if (!mkt) {
+      check(checks, 'market_direction', true, 'S&P 500 move unavailable (no recent ' + policy.market_proxy + ' price); not used to block');
+    } else {
+      var mktTxt = 'S&P 500 (' + policy.market_proxy + ') ' + (mkt.pct >= 0 ? '+' : '') + Util.pct(mkt.pct, 2) + ' today ($' + mkt.price + ' vs prior close $' + mkt.prev_close + ')';
+      ctx.marketHalf = gate.marketLevel === 'half';
+      check(checks, 'market_direction', true, mktTxt + (ctx.marketHalf ? '; at or below −' + Util.pct(policy.market_halfsize_drop_pct, 1) + ': this buy is halved' : '; normal size'));
+    }
+
     var existing = Db.one('SELECT id FROM positions WHERE symbol = $1 AND status IN (\'pending_entry\', \'open\', \'closing\')', [idea.symbol]);
     if (!check(checks, 'no_existing_position', !existing, existing ? 'Already holding or entering ' + idea.symbol : 'No open position in ' + idea.symbol)) {
       return finish('wait', 'Waiting on ' + idea.symbol + ': a position is already open; adding would concentrate risk.', checks, ctx);
@@ -172,6 +182,14 @@ var Decision = (function () {
       s.est_loss_if_wrong = Util.round(s.est_loss_if_wrong * (full ? s.shares / full : 0));
       s.theme.after = Util.round(s.theme.existing + s.notional);
       s.binding = s.binding + ', then × ' + f + ' (baseline is the pre-news price)';
+    }
+    if (ctx.marketHalf) {
+      var full2 = s.shares;
+      s.shares = Math.floor(s.shares * 0.5);
+      s.notional = Util.round(s.shares * q.ask);
+      s.est_loss_if_wrong = Util.round(s.est_loss_if_wrong * (full2 ? s.shares / full2 : 0));
+      s.theme.after = Util.round(s.theme.existing + s.notional);
+      s.binding = s.binding + ', then × 0.5 (S&P 500 down ' + Util.pct(-mkt.pct, 2) + ' today)';
     }
     ctx.sizing = s;
     var siblings = Db.query('SELECT symbol, status FROM ideas WHERE theme_key = $1 AND id <> $2', [idea.theme_key, idea.id]);

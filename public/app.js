@@ -3,7 +3,7 @@
 
   var DASH_EVERY = 60000, LIVE_EVERY = 15000;
   var state = { dash: null, live: null, range: 'all', list: 'fills', filter: 'all', newsSrc: 'all', markets: null, mrange: '1d', page: 'overview', seenFills: null, lastOk: null, failing: false };
-  var PAGES = ['overview', 'markets', 'holdings', 'trades', 'decisions', 'news', 'rules'];
+  var PAGES = ['overview', 'holdings', 'trades', 'decisions', 'news', 'rules'];
 
   // ---------- formatting ----------
   var usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -249,7 +249,7 @@
     var entries = st.entries_on === undefined ? st.trading_on : st.entries_on;
     $('attnStatus').textContent = d.mode === 'demo'
       ? 'Demo data: these are not live checks.'
-      : 'Cash and positions last verified ' + (st.last_reconcile_at ? 'at ' + et(st.last_reconcile_at) : ': not yet') + '; new entries ' + (entries ? 'enabled' : st.ai_down ? 'paused until Gemini responds' : 'paused') + '.';
+      : 'Cash and positions last verified ' + (st.last_reconcile_at ? 'at ' + et(st.last_reconcile_at) : ': not yet') + '; new entries ' + (entries ? (st.market && st.market.level === 'half' ? 'enabled at half size (S&P 500 down ' + (-st.market.pct * 100).toFixed(2) + '%)' : 'enabled') : st.ai_down ? 'paused until Gemini responds' : st.market && st.market.level === 'paused' ? 'paused while the S&P 500 is down ' + (-st.market.pct * 100).toFixed(2) + '%' : 'paused') + '.';
     // The banner repeats urgent items on the other pages only.
     var urgent = items.filter(function (x) { return x.level === 'red'; });
     $('issues').hidden = !urgent.length || state.page === 'overview';
@@ -296,7 +296,7 @@
 
   /** Line chart with a dotted reference line and hover read-out. pts: [{t, v}]. */
   function drawLine(host, pts, base, fmt) {
-    var W = host.clientWidth || 600, H = host.clientHeight || 300, padL = 4, padR = fmt.padR || 64, padT = 10, padB = 26;
+    var W = host.clientWidth || 600, H = host.clientHeight || 300, padL = 4, padR = fmt.padR || 64, padT = fmt.noAxis ? 6 : 10, padB = fmt.padB !== undefined ? fmt.padB : 26;
     var xs = pts.map(function (p) { return new Date(p.t).getTime(); });
     var ys = pts.map(function (p) { return p.v; });
     var lo = Math.min.apply(null, ys.concat(base ? [base] : [])), hi = Math.max.apply(null, ys.concat(base ? [base] : []));
@@ -326,7 +326,7 @@
       '<path d="' + area + '" fill="' + col + '" opacity="0.08"/>' +
       '<path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
       '<circle cx="' + X(x1).toFixed(1) + '" cy="' + Y(last).toFixed(1) + '" r="3.5" fill="' + col + '"/>' +
-      ticks + xl +
+      (fmt.noAxis ? '' : ticks + xl) +
       '<line class="hx" y1="' + padT + '" y2="' + (H - padB) + '" stroke="var(--muted)" stroke-width="1" opacity="0"/>' +
       '<circle class="hd" r="4" fill="var(--ink)" opacity="0"/></svg><div class="tip" hidden></div>';
     var svg = host.querySelector('svg'), tip = host.querySelector('.tip'), hx = host.querySelector('.hx'), hd = host.querySelector('.hd');
@@ -353,6 +353,7 @@
 
   // ---------- markets ----------
   var num2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var SHORT_IX = { sp500: 'S&P 500', dow: 'Dow Jones', nasdaq: 'Nasdaq' };
   function renderMarkets() {
     var m = state.markets, host = $('indices');
     if (!m) return;
@@ -366,27 +367,25 @@
       : 'Market closed. ' + (m.range === '1d' && sess ? 'Showing the last session, ' + esc(etDay.format(new Date(sess + 'T17:00:00Z'))) + '. ' : '') + (m.next_open ? 'Opens ' + esc(et(m.next_open)) + '.' : '');
     host.innerHTML = m.indices.map(function (ix) {
       var ch = ix.change_pct;
-      return '<article class="ix"><div class="ix-head"><div><h2>' + esc(ix.name) + '</h2><p class="muted small">Tracked through ' + esc(ix.etf) + '</p></div>' +
-        '<div class="ix-num"><p class="ix-price">' + (ix.price !== null ? '$' + num2.format(ix.price) : 'Not available') + '</p>' +
-        '<p class="' + tone(ch) + '">' + (ch !== null ? pct(ch) + ' (' + signed(ix.change) + ')' : '') + '</p></div></div>' +
-        '<div class="chart ix-chart" data-ix="' + esc(ix.key) + '" role="img" aria-label="' + esc(ix.name) + ' over the ' + (m.range === '1d' ? 'session' : 'month') + '"></div></article>';
+      return '<article class="ix"><div class="ix-head"><h3 title="' + esc(ix.name) + '">' + esc(SHORT_IX[ix.key] || ix.name) + '</h3>' +
+        '<p class="ix-chg ' + tone(ch) + '">' + (ch !== null ? pct(ch) : 'n/a') + '</p></div>' +
+        '<p class="muted small ix-sub">' + esc(ix.etf) + ' ' + (ix.price !== null ? '$' + num2.format(ix.price) : '') + '</p>' +
+        '<div class="chart ix-chart" data-ix="' + esc(ix.key) + '" role="img" aria-label="' + esc(ix.name) + ' over the session, ' + (ch !== null ? pct(ch) : 'change not available') + '"></div></article>';
     }).join('');
     m.indices.forEach(function (ix) {
       var c = host.querySelector('[data-ix="' + ix.key + '"]');
       if (!ix.points || ix.points.length < 2) { c.innerHTML = '<div class="empty">No prices for this range yet.</div>'; return; }
       drawLine(c, ix.points, ix.base, {
-        padR: 58,
+        padR: 6, padB: 4, noAxis: true,
         x: function (t) { return m.range === '1d' ? etTime.format(new Date(t)) : etDay.format(new Date(t)); },
         y: function (v) { return '$' + Math.round(v); },
         tip: function (p) { return '<b>$' + num2.format(p.v) + (ix.base ? ' · ' + pct(p.v / ix.base - 1) : '') + '</b>' + esc(m.range === '1d' ? et(p.t) : etDay.format(new Date(p.t))); }
       });
     });
-    $('mNote').textContent = 'Alpaca\'s market data has no index feed, so each index is followed through the fund that tracks it: SPY, DIA and ONEQ. Prices are the fund\'s, in dollars; percentage moves follow the index closely. ' +
-      (m.feed === 'iex' ? 'Prices come from the IEX exchange feed and can differ from the consolidated price by a few cents. ' : '') +
-      (m.range === '1d' ? 'Dotted line: previous close.' : 'Dotted line: value at the start of the month.');
+    $('mNote').textContent = 'Each index is followed through the fund that tracks it (SPY, DIA, ONEQ), from the IEX feed. Dotted line: previous close. The S&P 500 move also sets new-buy size: half size below −1%, paused below −2%.';
   }
   function loadMarkets() {
-    if (document.hidden || state.page !== 'markets') return Promise.resolve();
+    if (document.hidden || state.page !== 'overview') return Promise.resolve();
     return getJson('/api/markets?range=' + state.mrange).then(function (m) { state.markets = m; renderMarkets(); }, function () { state.markets = { available: false, reason: 'unreachable' }; renderMarkets(); });
   }
 
@@ -497,7 +496,7 @@
   $('closeSheet').addEventListener('click', closeTrade);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('sheet').hidden) closeTrade(); });
   var rz = null;
-  window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { render(); if (state.page === 'markets') renderMarkets(); }, 150); });
+  window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { render(); if (state.page === 'overview') renderMarkets(); }, 150); });
 
   // ---------- pages ----------
   function toggleMenu(open) {
@@ -519,7 +518,7 @@
     toggleMenu(false);
     var dv = view(); if (dv) renderAttention(dv.d);
     if (page === 'overview') { var v = view(); if (v) renderChart(v); }
-    if (page === 'markets') { renderMarkets(); loadMarkets(); }
+    if (page === 'overview') { renderMarkets(); loadMarkets(); }
     if (focus) { window.scrollTo(0, 0); title.setAttribute('tabindex', '-1'); title.focus({ preventScroll: true }); }
   }
   window.addEventListener('hashchange', function () { route(true); });
@@ -533,10 +532,10 @@
     if (document.hidden) return Promise.resolve();
     return getJson('/api/live').then(function (l) { state.live = l; render(); }, function () { state.live = null; render(); });
   }
-  loadDash().then(loadLive);
+  loadDash().then(loadLive).then(function () { if (!state.markets) loadMarkets(); });
   setInterval(loadDash, DASH_EVERY);
   setInterval(loadLive, LIVE_EVERY);
   setInterval(renderFresh, 10000);
   setInterval(loadMarkets, 30000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadDash(); loadLive(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadDash(); loadLive(); loadMarkets(); } });
 })();

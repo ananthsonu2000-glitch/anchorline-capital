@@ -224,3 +224,42 @@ test('the pre-news-price baseline needs an official source: an article labelled 
     assert.match(JSON.stringify(d.checks), /only for an official announcement/);
   } finally { e.close(); }
 });
+
+test('market direction: S&P 500 down 1% halves new buys, down 2% pauses them; exits and reconciliation carry on; missing data never blocks', () => {
+  // SPY closes the prior session at 100, then trades at the given level from before the open.
+  const spy = (level) => [['2026-12-13T23:00:00Z', 100], ['2026-12-14T14:00:00Z', level]];
+  const run = (level) => {
+    const prices = { COST: demo.prices.COST, XLP: demo.prices.XLP };
+    if (level !== null) prices.SPY = spy(level);
+    const e = makeEnv({ scenario: quietScenario({ prices, filings: [demo.filings[0]], gemini: [demo.gemini[0]], missingBars: level === null ? ['SPY'] : [] }) });
+    try {
+      e.activate(et('2026-12-14', '07:25'));
+      e.runCycles([['2026-12-14', ['07:30', '07:45', '08:00', '08:45', '09:45', '09:50']]]);
+      const buys = e.q("SELECT qty FROM order_intents WHERE side = 'buy' AND symbol = 'COST'");
+      const d = e.q("SELECT outcome, reason, checks FROM decisions WHERE symbol = 'COST' ORDER BY id DESC LIMIT 1")[0];
+      const rt = e.rt();
+      return { qty: buys.length ? Number(buys[0].qty) : 0, buys: buys.length, d, attention: rt.Views.attention(), gate: rt.State.get('market_gate'), broker: rt.State.get('broker_state').status };
+    } finally { e.close(); }
+  };
+  const flat = run(100);
+  assert.equal(flat.buys, 1);
+  assert.match(JSON.stringify(flat.d.checks), /S&P 500 \(SPY\) \+0\.00% today.*normal size/);
+  assert.equal(flat.gate.level, 'normal');
+
+  const down15 = run(98.5);
+  assert.equal(down15.buys, 1);
+  assert.ok(Math.abs(down15.qty - Math.floor(flat.qty * 0.5)) <= 1, 'half size: ' + down15.qty + ' vs ' + flat.qty);
+  assert.match(JSON.stringify(down15.d.checks), /-1\.50% today.*this buy is halved/);
+  assert.ok(down15.attention.some((a) => /New buys at half size: S&P 500 down 1\.50%/.test(a.title)));
+
+  const down25 = run(97.5);
+  assert.equal(down25.buys, 0);
+  assert.equal(down25.d.outcome, 'wait');
+  assert.match(down25.d.reason, /S&P 500 is down 2\.50% today/);
+  assert.ok(down25.attention.some((a) => /New buys paused: S&P 500 down 2\.50%/.test(a.title)));
+  assert.equal(down25.broker, 'verified', 'reconciliation keeps running');
+
+  const unknown = run(null);
+  assert.equal(unknown.buys, 1, 'missing market data does not block');
+  assert.match(JSON.stringify(unknown.d.checks), /S&P 500 move unavailable/);
+});

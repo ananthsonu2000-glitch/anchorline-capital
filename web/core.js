@@ -33,15 +33,22 @@ function thin(rows, max) {
 }
 
 const EXIT_LABEL = { stop: 'Stop loss', target: 'Profit target', time: 'Holding limit (3 sessions)', final_day: 'Pilot end', trim: 'Size cap trim', manual: 'Manual' };
-const SOURCE_LABEL = { alpaca: 'Alpaca broker', alpaca_news: 'Alpaca news', gemini: 'Gemini', sec_edgar: 'SEC filings', federal_reserve: 'Federal Reserve', bls: 'Labor statistics (BLS)', gmail: 'Email' };
+const SOURCE_LABEL = { alpaca: 'Alpaca broker', alpaca_news: 'Alpaca news', gemini: 'Gemini', sec_edgar: 'SEC filings', federal_reserve: 'Federal Reserve', bls: 'Labor statistics (BLS)', business_wire: 'Business Wire', pr_newswire: 'PR Newswire', eia: 'Energy (EIA)', bea: 'Economic Analysis (BEA)', census: 'Census Bureau', gmail: 'Email' };
 
 /** Where the news comes from. Fixed list; status and counts are read from Neon. */
 const NEWS_SOURCES = [
   { key: 'alpaca_news', name: 'Alpaca news', what: 'Company headlines for the 30 watchlist stocks (earnings, deals, guidance, analyst moves), delivered through the Alpaca market-data news API.', home: 'https://alpaca.markets/docs/api-references/market-data-api/news-data/', official: false },
   { key: 'sec_edgar', name: 'SEC EDGAR filings', what: 'Form 8-K filings and earnings exhibits that the watchlist companies file with the US Securities and Exchange Commission.', home: 'https://www.sec.gov/edgar/search/', official: true },
   { key: 'federal_reserve', name: 'Federal Reserve', what: 'Every press release from the Federal Reserve Board: rate decisions, FOMC statements, bank supervision and speeches.', home: 'https://www.federalreserve.gov/newsevents/pressreleases.htm', official: true },
-  { key: 'bls', name: 'Bureau of Labor Statistics', what: 'US jobs, inflation (CPI, PPI) and wage releases from the Bureau of Labor Statistics.', home: 'https://www.bls.gov/bls/newsrels.htm', official: true }
+  { key: 'bls', name: 'Bureau of Labor Statistics', what: 'US jobs, inflation (CPI, PPI) and wage releases from the Bureau of Labor Statistics.', home: 'https://www.bls.gov/bls/newsrels.htm', official: true },
+  { key: 'business_wire', name: 'Business Wire', what: 'Press releases issued by the watchlist companies themselves (earnings, guidance, deals, dividends). Releases by other companies that only mention them are left out.', home: 'https://www.businesswire.com/newsroom', official: true },
+  { key: 'pr_newswire', name: 'PR Newswire', what: 'Press releases issued by the watchlist companies themselves, from companies that publish through PR Newswire. Mentions by other companies are left out.', home: 'https://www.prnewswire.com/news-releases/', official: true },
+  { key: 'eia', name: 'Energy Information Administration', what: 'US government energy releases: oil and gas price forecasts, production, inventories and storage. Linked only to energy, industrial and utility stocks.', home: 'https://www.eia.gov/pressroom/releases.php', official: true },
+  { key: 'bea', name: 'Bureau of Economic Analysis', what: 'GDP, personal income and spending (PCE inflation) and trade releases. State and county statistics are recorded but not traded.', home: 'https://www.bea.gov/news/current-releases', official: true },
+  { key: 'census', name: 'Census Bureau', what: 'Monthly economic indicators: retail sales, durable goods, construction, housing, wholesale and trade.', home: 'https://www.census.gov/economic-indicators/', official: true }
 ];
+/** Calendar date in New York (YYYY-MM-DD), DST-aware. */
+function nyDate(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
 function arr(v) { if (Array.isArray(v)) return v; if (typeof v === 'string') return v.replace(/^\{|\}$/g, '').split(',').filter(Boolean).map((s) => s.replace(/"/g, '')); return []; }
 /** A short reason a person can read; never a raw driver message. */
 function plainError(e) {
@@ -68,6 +75,7 @@ async function dashboard(sql, opts) {
   const activation = (await state(sql, 'activation')) || { activated: false };
   const pause = await state(sql, 'operator_pause');
   const lossPause = await state(sql, 'daily_loss_pause');
+  const marketGate = await state(sql, 'market_gate');
   const broker = await state(sql, 'broker_state');
 
   const acct = await one(sql, 'SELECT * FROM account_snapshots ORDER BY taken_at DESC LIMIT 1');
@@ -178,7 +186,11 @@ async function dashboard(sql, opts) {
     if (!activation.activated) add('amber', 'Trading is not switched on', 'The system is in read-only mode until it is activated.');
   }
   if (pause && pause.paused) add('amber', 'New buys paused', 'Paused by ' + (pause.by || 'the operator') + (pause.reason ? ': ' + pause.reason : '') + '. Open positions are still managed.');
-  if (lossPause && lossPause.paused && lossPause.date === new Date(now.getTime() - 5 * 3600e3).toISOString().slice(0, 10)) add('amber', 'Daily loss limit reached', 'New buys resume next session. Open positions are still managed.');
+  const nyToday = nyDate(now);
+  if (lossPause && lossPause.date === nyToday) add('amber', 'Daily loss limit reached', 'New buys resume next session. Open positions are still managed.');
+  const mgFresh = marketGate && marketGate.date === nyToday && (now - new Date(marketGate.at)) / 60000 <= 20;
+  if (mgFresh && marketGate.level === 'paused') add('amber', 'New buys paused: S&P 500 down ' + (-marketGate.pct * 100).toFixed(2) + '% today', 'Buying resumes when the index recovers above the pause level. Holdings, stops and exits are managed as normal.');
+  if (mgFresh && marketGate.level === 'half') add('amber', 'New buys at half size: S&P 500 down ' + (-marketGate.pct * 100).toFixed(2) + '% today', 'Each new buy is halved while the index stays down. Holdings, stops and exits are managed as normal.');
   (await sql('SELECT service, status, last_error FROM service_health WHERE status IN (\'unavailable\', \'degraded\', \'not_configured\') ORDER BY service')).forEach((h) => {
     const name = SOURCE_LABEL[h.service] || h.service;
     const key = h.service === 'alpaca' || h.service === 'gemini';
@@ -193,7 +205,7 @@ async function dashboard(sql, opts) {
   if (env === 'paper' && activation.activated && (runAge === null || runAge > 20)) add('red', 'The scheduler has stopped', 'No run for ' + (runAge === null ? 'a while' : Math.round(runAge) + ' minutes') + '. Figures may be out of date; check the Apps Script trigger.');
   attention.sort((x, y) => (x.level === 'red' ? 0 : 1) - (y.level === 'red' ? 0 : 1));
   const aiDown = health.some((h) => h.service === 'gemini' && h.status === 'unavailable');
-  const entriesOn = !aiDown && !!activation.activated && !(pause && pause.paused) && !(lossPause && lossPause.paused && lossPause.date === new Date(now.getTime() - 5 * 3600e3).toISOString().slice(0, 10)) && !(broker && broker.status === 'uncertain');
+  const entriesOn = !aiDown && !!activation.activated && !(pause && pause.paused) && !(lossPause && lossPause.date === nyToday) && !(mgFresh && marketGate.level === 'paused') && !(broker && broker.status === 'uncertain');
   const issues = attention.map((x) => x.title + '. ' + x.detail);
 
   return {
@@ -208,7 +220,7 @@ async function dashboard(sql, opts) {
     positions, pending, closed, fills: fills.slice(0, 60), decisions, curve,
     status: {
       last_run_at: lastRun ? toIso(lastRun.started_at) : null, last_reconcile_at: broker && broker.verified_at ? broker.verified_at : (acct ? toIso(acct.taken_at) : null),
-      trading_on: !!activation.activated && !(pause && pause.paused), paused: !!(pause && pause.paused), entries_on: entriesOn, ai_down: aiDown
+      trading_on: !!activation.activated && !(pause && pause.paused), paused: !!(pause && pause.paused), entries_on: entriesOn, ai_down: aiDown, market: mgFresh ? { level: marketGate.level, pct: marketGate.pct } : null
     },
     attention, issues, health, news: { sources: newsSources, items: newsItems },
     rules: policy ? { version: num(policy.version), settings: obj(policy.settings) } : null

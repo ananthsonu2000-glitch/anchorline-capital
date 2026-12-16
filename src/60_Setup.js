@@ -92,6 +92,17 @@ var Setup = (function () {
       var r = Relay.fetch('https://www.bls.gov/feed/bls_latest.rss', { 'User-Agent': Config.secUserAgent() || 'Anchorline pilot' });
       return { ok: r.getResponseCode() === 200, detail: 'HTTP ' + r.getResponseCode() + (Relay.applies('https://www.bls.gov/') ? ' via relay' : ' direct') + (r.getResponseCode() === 200 ? '' : ' — BLS will show as unavailable; other sources continue') };
     }));
+    [['business_wire', 'https://feed.businesswire.com/rss/home/?rss=G1QFDERJXkJeEFtRXw=='], ['pr_newswire', 'https://www.prnewswire.com/rss/news-releases-list.rss'],
+     ['eia', 'https://www.eia.gov/rss/press_rss.xml'], ['bea', 'https://apps.bea.gov/rss/rss.xml'], ['census', 'https://www.census.gov/economic-indicators/indicator.xml']].forEach(function (f) {
+      results.push(check(f[0] + '_feed', function () {
+        var hdr = { 'User-Agent': Config.secUserAgent() || 'Anchorline pilot', 'Accept': 'application/rss+xml, application/xml, text/xml, */*;q=0.1' };
+        var d = UrlFetchApp.fetch(f[1], { muteHttpExceptions: true, headers: hdr, followRedirects: true });
+        var code = d.getResponseCode(), via = 'direct', body = d.getContentText();
+        if ((code === 403 || code === 429) && Relay.canFallback(f[1])) { var r = Relay.fetch(f[1], hdr, true); code = r.getResponseCode(); body = r.getContentText(); via = 'via relay (direct was HTTP ' + d.getResponseCode() + ')'; }
+        var items = code === 200 ? Sources._parseRss(body) : [];
+        return { ok: code === 200 && items.length > 0, detail: 'HTTP ' + code + ' ' + via + ', ' + items.length + ' items' + (code === 200 ? '' : '; starts: ' + Util.truncate(Util.stripHtml(body), 120)) };
+      }));
+    });
     results.push(check('gmail', function () {
       return { ok: true, detail: 'Authorized as ' + Session.getEffectiveUser().getEmail() + '; remaining daily sends ' + MailApp.getRemainingDailyQuota() + '; MAIL_MODE=' + Config.mailMode() };
     }));
