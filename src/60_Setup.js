@@ -352,3 +352,33 @@ function showGeminiModels() {
   Logger.log('Models this key can call generateContent on:\n' + Gemini.listModels().join('\n'));
   Logger.log(Gemini.ping().detail);
 }
+
+/**
+ * Read-only: for every position closed by its stop, how the stop compared with the stock's normal
+ * daily movement, whether the exit came from an overnight gap, and what the price did afterwards.
+ * Places no orders and writes nothing.
+ */
+function reviewStops() {
+  requireOperator_();
+  var now = Util.now();
+  Db.query('SELECT id, symbol, avg_entry_price, avg_exit_price, first_fill_at, last_exit_fill_at, exit_reason, exit_plan AS plan FROM positions WHERE status = \'closed\' ORDER BY id').forEach(function (p) {
+    var sym = p.symbol, entry = Number(p.avg_entry_price), exit = Number(p.avg_exit_price);
+    var exitAt = new Date(p.last_exit_fill_at), entryAt = new Date(p.first_fill_at);
+    var daily = (Alpaca.bars(sym, '1Day', new Date(entryAt.getTime() - 40 * 86400000).toISOString(), now.toISOString(), 60) || {}).bars || [];
+    var exitDay = Ny.parts(exitAt).date, entryDay = Ny.parts(entryAt).date;
+    var before = daily.filter(function (b) { return Ny.parts(new Date(b.t)).date < entryDay; }).slice(-20);
+    var rng = before.length ? before.reduce(function (s, b) { return s + (b.h - b.l) / b.c; }, 0) / before.length : null;
+    var moves = before.slice(1).map(function (b, i) { return Math.abs(b.c / before[i].c - 1); });
+    var cc = moves.length ? moves.reduce(function (s, x) { return s + x; }, 0) / moves.length : null;
+    var prev = daily.filter(function (b) { return Ny.parts(new Date(b.t)).date < exitDay; }).pop();
+    var day = daily.filter(function (b) { return Ny.parts(new Date(b.t)).date === exitDay; })[0];
+    var after = (Alpaca.bars(sym, '1Min', exitAt.toISOString(), now.toISOString(), 10000) || {}).bars || [];
+    var hi = after.length ? Math.max.apply(null, after.map(function (b) { return b.h; })) : null;
+    var last = after.length ? after[after.length - 1].c : null;
+    var plan = p.plan || {};
+    console.log([sym, p.exit_reason, 'entry ' + entry, 'exit ' + exit + ' (' + Util.pct(exit / entry - 1, 2) + ')', 'stop ' + Util.pct(-(plan.stop_pct || 0), 1),
+      'avg daily range ' + Util.pct(rng, 2), 'avg close-to-close ' + Util.pct(cc, 2),
+      'prev close ' + (prev ? prev.c : 'n/a') + ', exit-day open ' + (day ? day.o : 'n/a') + (prev && day ? ' (gap ' + Util.pct(day.o / prev.c - 1, 2) + ')' : ''),
+      'since exit high ' + hi + ' (' + (hi ? Util.pct(hi / entry - 1, 2) + ' vs entry' : 'n/a') + '), last ' + last + ' (' + (last ? Util.pct(last / entry - 1, 2) + ' vs entry' : 'n/a') + ')'].join(' | '));
+  });
+}

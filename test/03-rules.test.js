@@ -263,3 +263,52 @@ test('market direction: S&P 500 down 1% halves new buys, down 2% pauses them; ex
   assert.equal(unknown.buys, 1, 'missing market data does not block');
   assert.match(JSON.stringify(unknown.d.checks), /S&P 500 move unavailable/);
 });
+
+test('weak-news rules: an analyst price-target change alone is skipped; a price that moved against the idea waits; a macro idea with no figure is skipped', () => {
+  // 1. Analyst note from a news wire (not an official source), with a stated baseline.
+  const KO_NEWS = { id: 'fx-ko-1', headline: '[FIXTURE] Citigroup raises Coca-Cola price target to $107 from $103', author: 'Fixture Wire A', source: 'fixture-wire-a',
+    created_at: et('2026-12-14', '07:30'), updated_at: et('2026-12-14', '07:30'),
+    summary: '[FIXTURE] Citigroup raised its price target on The Coca-Cola Company to $107 from $103.', url: 'https://fixtures.anchorline.invalid/news/ko-pt', symbols: ['KO'] };
+  const koIdea = JSON.parse(JSON.stringify(demo.gemini[0]));
+  koIdea.match = 'Coca-Cola price target';
+  Object.assign(koIdea.response.ideas[0], {
+    symbol: 'KO', source_company_symbol: 'KO', what_changed: 'Citigroup raised its price target for The Coca-Cola Company to $107 from $103.',
+    new_information_quote: 'raised its price target on The Coca-Cola Company to $107', baseline: 'The previous price target was $103.', baseline_quote: 'to $107 from $103',
+    baseline_event_id: '{{url:https://fixtures.anchorline.invalid/news/ko-pt}}', exposure_rationale: 'The note is about Coca-Cola itself.',
+    supporting_evidence: [{ event_id: '{{url:https://fixtures.anchorline.invalid/news/ko-pt}}', quote: 'to $107 from $103' }], prediction: 'KO outperforms XLP over 3 sessions.' });
+  let e = makeEnv({ scenario: quietScenario({ news: [KO_NEWS], gemini: [koIdea] }) });
+  try {
+    e.activate(et('2026-12-14', '07:25'));
+    e.runCycles([['2026-12-14', ['07:35', '09:45', '09:50']]]);
+    assert.equal(e.orderPosts.length, 0);
+    const d = e.q("SELECT outcome, reason, checks FROM decisions WHERE symbol = 'KO' ORDER BY id DESC LIMIT 1")[0];
+    assert.equal(d.outcome, 'skip');
+    assert.match(d.reason, /analyst.*opinion, not new information/);
+  } finally { e.close(); }
+
+  // 2. Official COST filing, but the price fell after publication: the market disagrees, so wait.
+  const falling = [[et('2026-12-11', '16:00'), 900], [et('2026-12-14', '07:05'), 905], [et('2026-12-14', '09:30'), 880], [et('2026-12-16', '16:00'), 880]];
+  e = makeEnv({ scenario: quietScenario({ prices: { COST: falling, XLP: demo.prices.XLP }, filings: [demo.filings[0]], gemini: [demo.gemini[0]] }) });
+  try {
+    e.activate(et('2026-12-14', '07:25'));
+    e.runCycles([['2026-12-14', ['07:30', '07:45', '09:45', '09:50']]]);
+    assert.equal(e.orderPosts.length, 0);
+    const d = e.q("SELECT outcome, reason FROM decisions WHERE symbol = 'COST' ORDER BY id DESC LIMIT 1")[0];
+    assert.equal(d.outcome, 'wait');
+    assert.match(d.reason, /market does not agree yet/);
+  } finally { e.close(); }
+
+  // 3. Fed release linked to a utility only in general terms (no figure): skipped.
+  const fed = JSON.parse(JSON.stringify(demo.gemini[1]));
+  fed.response.ideas.forEach((i) => { i.exposure_rationale = 'Utilities are sensitive to interest rates, so lower rates help this company in general.'; });
+  e = makeEnv({ scenario: quietScenario({ prices: { NEE: demo.prices.NEE, XLU: demo.prices.XLU }, fed: demo.fed, pages: demo.pages, gemini: [fed] }) });
+  try {
+    e.activate(et('2026-12-14', '07:25'));
+    e.runCycles([['2026-12-14', ['07:30', '09:45', '09:50', '14:30', '14:45']], ['2026-12-15', ['09:45', '09:50']]]);
+    const nee = e.q("SELECT outcome, reason FROM decisions WHERE symbol = 'NEE' ORDER BY id DESC LIMIT 1")[0];
+    assert.ok(nee, 'NEE was evaluated');
+    assert.equal(nee.outcome, 'skip');
+    assert.match(nee.reason, /only in general terms/);
+    assert.equal(e.q("SELECT count(*)::int AS n FROM order_intents WHERE symbol = 'NEE'")[0].n, 0);
+  } finally { e.close(); }
+});

@@ -69,7 +69,28 @@ var Decision = (function () {
     }
 
     // 3. Specific company connection (validated in code at interpretation).
-    check(checks, 'company_connection', true, v.linkage.replace(/_/g, ' ') + ': ' + payload.exposure_rationale);
+    // An economy-wide release must be tied to this company by a figure from the release, not by
+    // a general statement that the sector benefits.
+    if (v.linkage === 'economy_to_company') {
+      var hasFigure = /\d/.test(String(payload.exposure_rationale || ''));
+      if (!check(checks, 'company_connection', hasFigure, v.linkage.replace(/_/g, ' ') + ': ' + payload.exposure_rationale +
+        (hasFigure ? '' : ' — no figure from the release tied to this company\'s business'))) {
+        return finish('skip', 'Skipped ' + idea.symbol + ': the economic release is linked to the company only in general terms, with no figure that bears on its business.', checks, ctx);
+      }
+    } else {
+      check(checks, 'company_connection', true, v.linkage.replace(/_/g, ' ') + ': ' + payload.exposure_rationale);
+    }
+
+    // 3b. Analyst opinion is not news about the business. A rating or price-target change
+    // counts only alongside an official source (a filing or the company's own release).
+    var ANALYST = /price[- ]target|target price|\bPT\b|upgrade[sd]?\b|downgrade[sd]?\b|initiat\w* (coverage|at)|reiterat\w*|\b(overweight|underweight|outperform|underperform|equal[- ]weight|market[- ]perform|buy rating|sell rating|neutral rating|hold rating)\b/i;
+    var analystDriven = ANALYST.test(String(payload.what_changed || '')) || ANALYST.test(String(cluster.title || ''));
+    if (policy.analyst_notes_need_official && analystDriven) {
+      if (!check(checks, 'not_analyst_opinion', hasOfficial, hasOfficial ? 'Analyst note, supported by an official source in the same event'
+        : 'The new information is an analyst rating or price-target change, with no official source behind it')) {
+        return finish('skip', 'Skipped ' + idea.symbol + ': an analyst\'s rating or price-target change is an opinion, not new information about the business.', checks, ctx);
+      }
+    }
 
     // 4. Learned signal quality.
     var sc = signalScore(idea.signal_key);
@@ -156,6 +177,12 @@ var Decision = (function () {
         'Price at publication ' + pub.price + ', now ask ' + q.ask + ' (' + Util.pct(moved) + ' vs expected +' + v.expected_move_pct + '%; ' +
         Math.round(frac * 100) + '% of the move already happened; limit ' + Math.round(policy.max_chase_fraction * 100) + '%)', 'wait')) {
         return finish('wait', 'Waiting on ' + idea.symbol + ': ' + Math.round(frac * 100) + '% of the expected move already happened since publication; the remaining opportunity at ' + q.ask + ' does not justify the risk.', checks, ctx);
+      }
+      // The market disagreeing: the price moved the other way since publication.
+      if (!check(checks, 'market_agrees', frac > -policy.max_against_fraction, frac > -policy.max_against_fraction
+        ? 'Price has not moved against the idea by ' + Math.round(policy.max_against_fraction * 100) + '% or more of the expected move since publication'
+        : 'Price moved against the idea since publication: ' + Util.pct(moved) + ', ' + Math.round(-frac * 100) + '% of the expected move the wrong way (limit ' + Math.round(policy.max_against_fraction * 100) + '%)', 'wait')) {
+        return finish('wait', 'Waiting on ' + idea.symbol + ': the price has moved ' + Util.pct(moved) + ' since the news, against the expected +' + v.expected_move_pct + '%, so the market does not agree yet.', checks, ctx);
       }
       if (!check(checks, 'thesis_not_contradicted', moved > -v.stop_pct, 'Price has not already fallen through the planned stop distance since publication', 'hard')) {
         return finish('skip', 'Skipped ' + idea.symbol + ': price fell ' + Util.pct(moved) + ' since publication, contradicting the thesis.', checks, ctx);

@@ -76,6 +76,25 @@ positions and moves any changed verdict in the scores, once, with an audit recor
 (Run on 16 Dec 2026: both closed positions kept their verdicts. CRM's benchmark XLK really did close at
 $153.23 at both fills, so its 0.00% was measured, not missing.)
 
+## Weak-news rules (added 16 Dec)
+
+On 16 Dec most buys rested on analyst notes and minor articles, so three stricter checks were added.
+Each can only stop or delay a buy.
+
+- **Analyst opinion is not news.** If the new information is an analyst rating, upgrade, downgrade or
+  price-target change, the idea is skipped unless the same event includes an official source (an SEC
+  filing, or the company's or an agency's own release). Setting: `analyst_notes_need_official` (on).
+- **Wait when the market disagrees.** If the price has moved against the idea since publication by
+  half the expected move or more, the idea waits and is re-checked every run (until the evidence
+  goes stale). Setting: `max_against_fraction` = 0.5 (email-adjustable between 0.1 and 0.5; it can
+  only be made stricter).
+- **Economic releases need a figure tied to the company.** An economy-to-company idea (Fed, BLS, BEA,
+  Census, EIA) is skipped unless its company link quotes a figure from the release that bears on
+  that company's business, not just a statement that its sector benefits.
+
+Gemini's instructions say the same, so most such ideas should not be proposed at all; the code checks
+hold even when the model proposes one anyway.
+
 ## Market direction (S&P 500)
 
 Company news rarely beats a falling market, so new buys also look at the broad market. Once per

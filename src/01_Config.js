@@ -45,6 +45,8 @@ var Config = (function () {
     max_quote_age_sec: 120,
     max_spread_bps: 25,
     max_chase_fraction: 0.5,            // wait if ≥50% of expected move already happened
+    max_against_fraction: 0.5,          // wait if the price moved AGAINST the idea by ≥50% of the expected move since publication
+    analyst_notes_need_official: true,  // an analyst rating or price-target change is not enough on its own
     price_baseline_size_factor: 0.5,
     market_proxy: 'SPY',                // the S&P 500, through the fund that tracks it
     market_halfsize_drop_pct: 0.01,     // S&P 500 down this much on the day: new buys at half size
@@ -85,6 +87,7 @@ var Config = (function () {
     max_spread_bps: { min: 5, max: 100, kind: 'number' },
     price_baseline_size_factor: { min: 0, max: 0.5, kind: 'number' },
     market_halfsize_drop_pct: { min: 0.003, max: 0.05, kind: 'pct' },
+    max_against_fraction: { min: 0.1, max: 0.5, kind: 'number' },
     market_pause_drop_pct: { min: 0.005, max: 0.08, kind: 'pct' },
     max_open_positions: { min: 1, max: 15, kind: 'int' },
     report_lead_minutes: { min: 15, max: 120, kind: 'int' },
