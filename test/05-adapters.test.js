@@ -320,3 +320,16 @@ test('Gemini chain: a rate-limited model (429) is benched and the next model ans
     assert.notEqual(e.world.geminiModelsCalled[0], chain[0]);
   } finally { e.close(); }
 });
+
+test('benchmark return: a stale bar or the same bar at both ends leaves the prediction unscored instead of scoring a fake 0% move', () => {
+  const e = makeEnv();
+  try {
+    const rt = e.rt();
+    const orig = rt.Alpaca.bars;
+    const at = e.clock.iso();
+    rt.Alpaca.bars = () => ({ bars: [{ t: new Date(new Date(at).getTime() - 90 * 60000).toISOString(), c: 200, v: 10 }] });
+    assert.equal(rt.MarketData.priceAt('XLK', at, 30), null);          // 90 minutes old: too stale for a fill-time price
+    assert.equal(rt.MarketData.priceAt('XLK', at).price, 200);         // news lookups still reach back
+    rt.Alpaca.bars = orig;
+  } finally { e.close(); }
+});

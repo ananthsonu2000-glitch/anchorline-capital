@@ -64,6 +64,18 @@ and the position is sized at `price_baseline_size_factor` (default 0.5) of the n
 price is unavailable, the idea waits. Setting the factor to 0 turns this off. Any other event type without a
 quoted baseline is still skipped.
 
+The relaxation applies only when the event includes an **official source**: an SEC filing or a release
+from the company or agency itself. A news article about the announcement does not qualify, because its
+event label is the model's reading of the article, not a fact; such an idea is skipped. (Added 16 Dec
+2026 after a feature article tagged as "earnings" was bought on 15 Dec and stopped out.)
+
+**Benchmark returns for learning.** The benchmark price at entry and exit is the last one-minute bar
+within 30 minutes of each fill. If either is missing, or both ends would use the same bar, the
+prediction is left unscored and the P&L is kept. `rescoreClosedPositions` re-measures earlier closed
+positions and moves any changed verdict in the scores, once, with an audit record.
+(Run on 16 Dec 2026: both closed positions kept their verdicts. CRM's benchmark XLK really did close at
+$153.23 at both fills, so its 0.00% was measured, not missing.)
+
 ## Exits (recorded before entry)
 
 | Trigger | Default |

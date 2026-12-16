@@ -95,14 +95,21 @@ var MarketData = (function () {
   }
 
   /** Close of the last 1-minute bar at or before an instant (null if unavailable). */
-  function priceAt(symbol, atIso) {
+  /**
+   * Last 1-minute bar at or before atIso. maxGapMin, when given, rejects a bar further than
+   * that from atIso (used for benchmark returns, where a stale bar would fake a 0% move);
+   * without it the lookback reaches the previous sessions, for news published overnight.
+   */
+  function priceAt(symbol, atIso, maxGapMin) {
     try {
       var end = new Date(atIso);
-      var start = new Date(end.getTime() - 3 * 24 * 3600 * 1000);
+      var start = new Date(end.getTime() - (maxGapMin ? 2 * 3600 * 1000 : 3 * 24 * 3600 * 1000));
       var res = Alpaca.bars(symbol, '1Min', start.toISOString(), end.toISOString(), 10000);
       var bars = (res && res.bars) || [];
       if (!bars.length) return null;
-      return { price: Number(bars[bars.length - 1].c), t: bars[bars.length - 1].t };
+      var last = bars[bars.length - 1];
+      if (maxGapMin && end.getTime() - new Date(last.t).getTime() > maxGapMin * 60 * 1000) return null;
+      return { price: Number(last.c), t: last.t };
     } catch (e) { return null; }
   }
 

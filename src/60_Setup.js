@@ -314,6 +314,28 @@ function probeGeminiModels() {
   });
 }
 
+/** Re-measures the benchmark for every closed position and corrects any learning verdict that changes. Places no orders. */
+function rescoreClosedPositions() {
+  requireOperator_();
+  Db.query('SELECT position_id FROM learning_updates ORDER BY position_id').forEach(function (r) {
+    var res = Learning.rescore(Number(r.position_id));
+    console.log('position ' + r.position_id + ': ' + JSON.stringify(res));
+  });
+}
+
+/** Logs the benchmark bars used for one closed position's learning verdict. Read-only. */
+function showBenchmarkBars() {
+  requireOperator_();
+  Db.query('SELECT id, symbol, first_fill_at, last_exit_fill_at, prediction FROM positions WHERE status = \'closed\' ORDER BY id').forEach(function (p) {
+    var b = p.prediction && p.prediction.benchmark;
+    [p.first_fill_at, p.last_exit_fill_at].forEach(function (at) {
+      var end = new Date(at), res = Alpaca.bars(b, '1Min', new Date(end.getTime() - 2 * 3600 * 1000).toISOString(), end.toISOString(), 10000);
+      var bars = (res && res.bars) || [];
+      console.log(p.symbol + ' ' + b + ' at ' + Util.iso(at) + ': ' + bars.length + ' bars; last ' + JSON.stringify(bars.slice(-3)) + '; next_page ' + (res && res.next_page_token ? 'yes' : 'no'));
+    });
+  });
+}
+
 function showGeminiModels() {
   Logger.log('Active fallback chain: ' + Gemini.chain().join(' → '));
   Logger.log('Models this key can call generateContent on:\n' + Gemini.listModels().join('\n'));

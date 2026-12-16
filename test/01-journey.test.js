@@ -157,3 +157,23 @@ test('dashboard snapshot and logs contain no fixture secret values', () => {
   const persisted = JSON.stringify(env.q('SELECT * FROM system_state')) + JSON.stringify(env.q('SELECT * FROM service_health')) + JSON.stringify(env.q('SELECT * FROM audit_log'));
   for (const s of ['FIXTURE-ALPACA-SECRET', 'FIXTURE-GEMINI-KEY', 'fixture-not-a-secret']) assert.ok(!persisted.includes(s), 'database leaks ' + s);
 });
+
+test('rescore: a verdict whose benchmark cannot be measured near the fills moves to unscored once; the score returns to its prior; a second run changes nothing', () => {
+  const nee = env.q("SELECT l.position_id, l.signal_key FROM learning_updates l JOIN positions p ON p.id = l.position_id WHERE p.symbol = 'NEE'")[0];
+  const rt = env.rt();
+  const orig = rt.Alpaca.bars;
+  rt.Alpaca.bars = () => ({ bars: [] });
+  try {
+    const r1 = rt.Learning.rescore(Number(nee.position_id));
+    assert.equal(r1.changed, true);
+    assert.equal(r1.from, 'fail');
+    assert.equal(r1.to, 'unscored');
+    const s = env.q('SELECT scored, unscored, score FROM signal_scores WHERE signal_key = $1', [nee.signal_key])[0];
+    assert.equal(Number(s.scored), 0);
+    assert.equal(Number(s.unscored), 1);
+    assert.equal(Number(s.score), 0.5);
+    assert.equal(rt.Learning.rescore(Number(nee.position_id)).changed, false);
+    assert.equal(env.q('SELECT prediction_result FROM learning_updates WHERE position_id = $1', [nee.position_id])[0].prediction_result, 'unscored');
+    assert.equal(env.q("SELECT count(*)::int AS n FROM audit_log WHERE action = 'learning_rescored'")[0].n, 1);
+  } finally { rt.Alpaca.bars = orig; }
+});

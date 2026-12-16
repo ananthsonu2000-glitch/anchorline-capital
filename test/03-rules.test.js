@@ -205,3 +205,22 @@ test('first-time announcement with no quoted baseline: pre-news price is the bas
   assert.equal(other.buys, 0);
   assert.match(other.d.reason, /cannot establish what was previously known/);
 });
+
+test('the pre-news-price baseline needs an official source: an article labelled "earnings" with no stated baseline is skipped', () => {
+  const article = JSON.parse(JSON.stringify(demo.gemini[0]));
+  article.match = 'Costco November comparable sales';
+  article.response.ideas[0].baseline_quote = '';
+  article.response.ideas[0].baseline = 'not in evidence';
+  article.response.ideas[0].new_information_quote = 'comparable sales for the month increased 9.1%';
+  article.response.ideas[0].supporting_evidence = [{ event_id: '{{url:' + demo.news[0].url + '}}', quote: 'comparable sales for the month increased 9.1%' }];
+  const news = [Object.assign({}, demo.news[0], { headline: '[FIXTURE] Costco November comparable sales rise 9.1%', symbols: ['COST'] })];
+  const e = makeEnv({ scenario: quietScenario({ prices: { COST: demo.prices.COST, XLP: demo.prices.XLP }, news, gemini: [article] }) });
+  try {
+    e.activate(et('2026-12-14', '07:25'));
+    e.runCycles([['2026-12-14', ['07:30', '07:45', '08:00', '08:45', '09:45', '09:50']]]);
+    assert.equal(e.q("SELECT count(*)::int AS n FROM order_intents WHERE side = 'buy' AND symbol = 'COST'")[0].n, 0);
+    const d = e.q("SELECT outcome, reason, checks FROM decisions WHERE symbol = 'COST' ORDER BY id DESC LIMIT 1")[0];
+    assert.ok(d, 'the idea was evaluated');
+    assert.match(JSON.stringify(d.checks), /only for an official announcement/);
+  } finally { e.close(); }
+});

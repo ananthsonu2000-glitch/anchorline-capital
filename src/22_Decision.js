@@ -38,7 +38,15 @@ var Decision = (function () {
     // 1. Why now: what is new, and what was previously known.
     check(checks, 'new_information', true, 'New: ' + payload.what_changed);
     var baselineOk = !idea.validation.flags.baseline_missing;
-    if (!baselineOk && FIRST_DISCLOSURE[cluster.event_type] && policy.price_baseline_size_factor > 0) {
+    // The relaxation needs the announcement itself (a filing or an official release), not an
+    // article about it: a news story's own event label is the model's reading, not a fact.
+    var officialEv = Db.one('SELECT count(*)::int AS n FROM events WHERE cluster_key = $1 AND is_official', [idea.cluster_key]);
+    var hasOfficial = !!(officialEv && officialEv.n > 0);
+    if (!baselineOk && FIRST_DISCLOSURE[cluster.event_type] && policy.price_baseline_size_factor > 0 && !hasOfficial) {
+      check(checks, 'baseline', false, 'No prior state stated in the evidence, and no official source (filing or company release) for this ' +
+        cluster.event_type.replace(/_/g, ' ') + ' — the pre-news price may stand in as the baseline only for an official announcement, not an article about one');
+      return finish('skip', 'Skipped ' + idea.symbol + ': the news is an article, not an official announcement, and states nothing about what was known before, so "why now" is unproven.', checks, ctx);
+    } else if (!baselineOk && FIRST_DISCLOSURE[cluster.event_type] && policy.price_baseline_size_factor > 0) {
       // A first-time announcement (approval, ruling, deal, results, guidance) has no prior
       // state for the article to quote. What the market knew is then the share price just
       // before publication: a recorded fact, checked below against today's price. The trade

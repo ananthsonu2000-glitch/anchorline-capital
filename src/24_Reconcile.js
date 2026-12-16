@@ -195,9 +195,9 @@ var Learning = (function () {
     var idea = Db.one('SELECT signal_key, source_key FROM ideas WHERE id = $1', [pos.idea_id]);
     var pred = pos.prediction;
     var stockRet = Number(pos.avg_exit_price) / Number(pos.avg_entry_price) - 1;
-    var b0 = pred.benchmark ? MarketData.priceAt(pred.benchmark, pos.first_fill_at) : null;
-    var b1 = pred.benchmark ? MarketData.priceAt(pred.benchmark, pos.last_exit_fill_at) : null;
-    var benchRet = (b0 && b1) ? b1.price / b0.price - 1 : null;
+    var b0 = pred.benchmark ? MarketData.priceAt(pred.benchmark, pos.first_fill_at, 30) : null;
+    var b1 = pred.benchmark ? MarketData.priceAt(pred.benchmark, pos.last_exit_fill_at, 30) : null;
+    var benchRet = (b0 && b1 && b0.t !== b1.t) ? b1.price / b0.price - 1 : null; // one bar for both ends is not a measured return
     var result = 'unscored', unscoredReason = null, excess = null;
     if (benchRet === null) unscoredReason = 'Benchmark ' + (pred.benchmark || '(none)') + ' prices unavailable for the holding period; P&L kept, prediction unscored';
     else { excess = stockRet - benchRet; result = excess > 0 ? 'success' : 'fail'; }
@@ -230,5 +230,44 @@ var Learning = (function () {
         inc, sc, us, p.score_prior_successes, p.score_prior_total, sig.scored, sig.scored + sc, effect]);
     return { applied: r.inserted === 1, result: result };
   }
-  return { apply: apply, score: score };
+
+  /**
+   * Re-measures one closed position's benchmark return with the current lookup and, if the
+   * verdict changes, moves its one counted result in signal_scores (signal and source) to the
+   * new verdict. The learning_updates row keeps one record per position; the correction is
+   * written there and to the audit log. Safe to run twice: the second run finds nothing to change.
+   */
+  function rescore(positionId) {
+    var p = Config.policy();
+    var lu = Db.one('SELECT * FROM learning_updates WHERE position_id = $1', [positionId]);
+    var pos = Db.one('SELECT * FROM positions WHERE id = $1 AND status = \'closed\'', [positionId]);
+    if (!lu || !pos) return { changed: false, reason: 'no learning update for a closed position ' + positionId };
+    var pred = pos.prediction, stockRet = Number(pos.avg_exit_price) / Number(pos.avg_entry_price) - 1;
+    var b0 = pred.benchmark ? MarketData.priceAt(pred.benchmark, pos.first_fill_at, 30) : null;
+    var b1 = pred.benchmark ? MarketData.priceAt(pred.benchmark, pos.last_exit_fill_at, 30) : null;
+    var benchRet = (b0 && b1 && b0.t !== b1.t) ? b1.price / b0.price - 1 : null;
+    var excess = benchRet === null ? null : stockRet - benchRet;
+    var result = benchRet === null ? 'unscored' : (excess > 0 ? 'success' : 'fail');
+    var old = lu.prediction_result;
+    if (old === result) return { changed: false, result: result, benchmark_return: benchRet };
+    var dSucc = (result === 'success' ? 1 : 0) - (old === 'success' ? 1 : 0);
+    var dScored = (result === 'unscored' ? 0 : 1) - (old === 'unscored' ? 0 : 1);
+    var keys = [lu.signal_key, lu.source_key], out = {};
+    keys.forEach(function (k) {
+      var s = Db.one('UPDATE signal_scores SET successes = successes + $2, scored = scored + $3, unscored = unscored - $3, ' +
+        'score = (successes + $2 + $4)::numeric / (scored + $3 + $5), updated_at = $6 WHERE signal_key = $1 RETURNING score',
+        [k, dSucc, dScored, p.score_prior_successes, p.score_prior_total, Util.iso(Util.now())]);
+      out[k] = s ? Number(s.score) : null;
+    });
+    var note = 'Corrected ' + Util.iso(Util.now()) + ': benchmark re-measured (' + (benchRet === null ? 'prices unavailable near the fills' : Util.pct(benchRet, 2)) +
+      '); verdict ' + old + ' → ' + result + '.';
+    Db.query('UPDATE learning_updates SET benchmark_return = $2, excess_return = $3, prediction_result = $4, unscored_reason = $5, ' +
+      'signal_new_score = $6, source_new_score = $7, eligibility_effect = $8 WHERE position_id = $1',
+      [positionId, benchRet === null ? null : Util.round(benchRet, 6), excess === null ? null : Util.round(excess, 6), result,
+        result === 'unscored' ? 'Benchmark ' + pred.benchmark + ' prices unavailable near the fills; P&L kept, prediction unscored' : null,
+        out[lu.signal_key], out[lu.source_key], note]);
+    State.audit('operator', 'learning_rescored', { position_id: positionId, from: old, to: result, benchmark_return: benchRet });
+    return { changed: true, from: old, to: result, benchmark_return: benchRet, scores: out };
+  }
+  return { apply: apply, score: score, rescore: rescore };
 })();
